@@ -219,47 +219,233 @@ function TypeToggle({ value, onChange, labelledBy }) {
   );
 }
 
-function TaskCard({ task, onOpen }) {
+// ---------------------------------------------------------------------------
+// M7 task-owner
+// ---------------------------------------------------------------------------
+
+/** TEAM[0] is the human; everyone after is an AI teammate. */
+function isAI(name) {
+  return TEAM.indexOf(name) > 0;
+}
+
+/** Fixed, distinct avatar style per TEAM member (existing tokens only). */
+const AVATAR_STYLES = [
+  'bg-brand text-on-brand', // TEAM[0] — you
+  'bg-feature-tint text-accent', // TEAM[1] — AI teammate 1
+  'bg-card text-ink ring-1 ring-inset ring-ink', // TEAM[2] — AI teammate 2
+  'bg-column text-ink-muted ring-1 ring-inset ring-line', // TEAM[3] — optional
+];
+
+function avatarStyle(name) {
+  const i = TEAM.indexOf(name);
+  return AVATAR_STYLES[i] ?? 'bg-column text-ink-muted ring-1 ring-inset ring-line';
+}
+
+function Avatar({ name, size = 'md' }) {
+  const sizes = {
+    md: 'h-7 w-7 text-[11px]', // 28px, 11px bold initials
+    sm: 'h-5 w-5 text-[9px]',
+  };
   return (
-    <button
-      type="button"
-      onClick={(e) => onOpen(task, e.currentTarget)}
-      aria-label={`Edit task: ${task.title}`}
-      data-task-id={task.id}
-      className="block w-full rounded border border-line bg-card p-3 text-left transition-colors duration-state ease-out hover:border-ink-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
+    <span
+      aria-hidden="true"
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold ${sizes[size]} ${avatarStyle(name)}`}
     >
-      <span className="mb-1.5 block">
-        <TypeTag type={task.type} />
-      </span>
-      <span className="block font-heading text-[15px] font-semibold leading-5 tracking-[-0.1px] text-ink">
-        {task.title}
-      </span>
-      {task.description && (
-        <span className="mt-1 line-clamp-2 block text-[13px] leading-[19px] text-ink-muted">
-          {task.description}
-        </span>
-      )}
-      <span className="mt-3 flex items-center justify-between text-xs text-ink-muted">
-        <span className="flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="flex h-6 w-6 items-center justify-center rounded-full bg-feature-tint text-[10px] font-bold text-accent"
-          >
-            {initials(task.assignee)}
-          </span>
-          <span className="font-semibold">{task.assignee}</span>
-        </span>
-        {task.dueDate && (
-          <time dateTime={task.dueDate} className="tabular-nums">
-            {formatShortDate(task.dueDate)}
-          </time>
-        )}
-      </span>
-    </button>
+      {initials(name)}
+    </span>
   );
 }
 
-function Column({ stage, tasks, onOpenTask }) {
+/** Tiny "AI" micro-label so AI vs. human is not shown by color alone. */
+function AiLabel() {
+  return (
+    <span className="rounded-sm border border-line px-1 text-[9px] font-bold uppercase leading-[13px] tracking-[0.5px] text-ink-muted">
+      AI
+    </span>
+  );
+}
+
+/** "Hand off to…" button + compact menu. Esc / outside click close it. */
+function HandOff({ task, onHandOff }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  const triggerRef = useRef(null);
+  const itemRefs = useRef([]);
+  const options = TEAM.filter((name) => name !== task.assignee);
+  const menuId = `handoff-menu-${task.id}`;
+
+  useEffect(() => {
+    if (!open) return;
+    itemRefs.current[0]?.focus();
+    function onPointer(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  function onMenuKeyDown(e) {
+    const items = itemRefs.current.filter(Boolean);
+    const i = items.indexOf(document.activeElement);
+    const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (move) {
+      e.preventDefault();
+      items[(i + move + items.length) % items.length]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      items[0]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1]?.focus();
+    } else if (e.key === 'Tab') {
+      setOpen(false);
+    }
+  }
+
+  function choose(name) {
+    setOpen(false);
+    onHandOff(task, name);
+    triggerRef.current?.focus();
+  }
+
+  return (
+    <div ref={wrapRef} className="relative" onClick={(e) => e.stopPropagation()}>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        aria-label={`Hand off ${task.title} to…`}
+        onClick={() => setOpen((o) => !o)}
+        className="rounded-full border border-line bg-card px-2 py-0.5 text-[11px] font-semibold text-ink-muted transition-colors duration-state ease-out hover:bg-column hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
+      >
+        Hand off to…
+      </button>
+      {open && (
+        <ul
+          id={menuId}
+          role="menu"
+          aria-label="Hand off to"
+          onKeyDown={onMenuKeyDown}
+          className="absolute left-0 z-20 mt-1 min-w-[10rem] rounded border border-line bg-card p-1"
+        >
+          {options.map((name, i) => (
+            <li key={name} role="none">
+              <button
+                ref={(el) => (itemRefs.current[i] = el)}
+                type="button"
+                role="menuitem"
+                onClick={() => choose(name)}
+                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] text-ink transition-colors duration-state ease-out hover:bg-column focus:bg-column focus:outline-none motion-reduce:transition-none"
+              >
+                <Avatar name={name} size="sm" />
+                <span className="font-semibold">{name}</span>
+                {isAI(name) && <AiLabel />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Bottom-center confirmation toast. */
+function Toast({ message }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return (
+    <div
+      className={`rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-on-brand transition-opacity duration-enter ease-enter motion-safe:transition motion-reduce:transition-opacity ${
+        shown ? 'opacity-100 motion-safe:translate-y-0' : 'opacity-0 motion-safe:translate-y-3'
+      }`}
+    >
+      {message}
+    </div>
+  );
+}
+
+/** One pill per TEAM member with their open (not done) task count. */
+function DriverStrip({ tasks }) {
+  return (
+    <section aria-label="Who is driving" className="mb-4 flex flex-wrap gap-2">
+      {TEAM.map((name) => {
+        const open = tasks.filter((t) => t.assignee === name && t.status !== 'done').length;
+        return (
+          <span
+            key={name}
+            className="inline-flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-1 pr-3 text-[13px] text-ink"
+          >
+            <Avatar name={name} size="sm" />
+            <span className="font-semibold">{name}</span>
+            {isAI(name) && <AiLabel />}
+            <span className="tabular-nums text-ink-muted" aria-label={`${open} open tasks`}>
+              · {open}
+            </span>
+          </span>
+        );
+      })}
+    </section>
+  );
+}
+
+function TaskCard({ task, onOpen, onHandOff }) {
+  return (
+    <article className="group relative rounded border border-line bg-card transition-colors duration-state ease-out hover:border-ink-muted/40 motion-reduce:transition-none">
+      <button
+        type="button"
+        onClick={(e) => onOpen(task, e.currentTarget)}
+        aria-label={`Edit task: ${task.title}`}
+        data-task-id={task.id}
+        className="block w-full rounded p-3 pb-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
+        <span className="mb-1.5 block">
+          <TypeTag type={task.type} />
+        </span>
+        <span className="block font-heading text-[15px] font-semibold leading-5 tracking-[-0.1px] text-ink">
+          {task.title}
+        </span>
+        {task.description && (
+          <span className="mt-1 line-clamp-2 block text-[13px] leading-[19px] text-ink-muted">
+            {task.description}
+          </span>
+        )}
+        <span className="mt-3 flex items-center justify-between gap-2 text-xs text-ink-muted">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <Avatar name={task.assignee} />
+            <span className="truncate font-semibold text-ink">{task.assignee}</span>
+            {isAI(task.assignee) && <AiLabel />}
+          </span>
+          {task.dueDate && (
+            <time dateTime={task.dueDate} className="shrink-0 tabular-nums">
+              {formatShortDate(task.dueDate)}
+            </time>
+          )}
+        </span>
+      </button>
+      <div className="flex justify-start px-3 pb-3">
+        <HandOff task={task} onHandOff={onHandOff} />
+      </div>
+    </article>
+  );
+}
+
+function Column({ stage, tasks, onOpenTask, onHandOff }) {
   return (
     <section
       aria-labelledby={`col-${stage.id}`}
@@ -281,7 +467,7 @@ function Column({ stage, tasks, onOpenTask }) {
         <ul className="flex flex-col gap-2">
           {tasks.map((task) => (
             <li key={task.id}>
-              <TaskCard task={task} onOpen={onOpenTask} />
+              <TaskCard task={task} onOpen={onOpenTask} onHandOff={onHandOff} />
             </li>
           ))}
         </ul>
@@ -615,6 +801,19 @@ export default function App() {
     closeModal();
   }
 
+  // M7 task-owner: hand off + toast.
+  const [toast, setToast] = useState(null); // { id, message }
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  function handOff(task, name) {
+    setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, assignee: name } : t)));
+    setToast({ id: Date.now(), message: `Handed off to ${name}` });
+  }
+
   function deleteTask(id) {
     setTasks((prev) => prev.filter((t) => t.id !== id));
     setEditing(null);
@@ -645,6 +844,8 @@ export default function App() {
 
       {/* TODO M11 project-deliverables: render the Anchor Board (Presentation / Demo / Report / Documentation) above the board. */}
 
+      <DriverStrip tasks={tasks} />
+
       <main className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4 xl:gap-4">
         {STAGES.map((stage) => (
           <Column
@@ -652,9 +853,18 @@ export default function App() {
             stage={stage}
             tasks={tasks.filter((t) => t.status === stage.id)}
             onOpenTask={openModal}
+            onHandOff={handOff}
           />
         ))}
       </main>
+
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center"
+      >
+        {toast && <Toast key={toast.id} message={toast.message} />}
+      </div>
 
       {editing && (
         <TaskModal

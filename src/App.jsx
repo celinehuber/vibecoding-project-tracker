@@ -515,7 +515,89 @@ function ContextIndicator() {
   );
 }
 
-function TaskCard({ task, onOpen, onHandOff }) {
+// ---------------------------------------------------------------------------
+// M10 copy-prompt
+// ---------------------------------------------------------------------------
+
+/** ISO timestamp → "Dec 10, 14:32" (local time). */
+function formatStamp(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * Move every Markdown heading down one level (## → ###, ### → ####) so the
+ * context nests under "## Prompt context". Code fences are left alone; h6 stays h6.
+ */
+function demoteHeadings(markdown) {
+  let inFence = false;
+  return markdown
+    .split('\n')
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+      if (inFence) return line;
+      return line.replace(/^(\s{0,3})(#{1,5})(?=\s|$)/, '$1$2#');
+    })
+    .join('\n');
+}
+
+/** Serialize a task into a paste-ready Markdown briefing for any AI chat. */
+function taskToPromptMarkdown(task) {
+  const typeLabel = (TYPE_STYLES[task.type] ?? TYPE_STYLES.feature).label;
+  const stageLabel = STAGES.find((s) => s.id === task.status)?.label ?? task.status;
+  const due = formatShortDate(task.dueDate) ?? 'none';
+  const description = (task.description ?? '').trim() || 'No description yet.';
+  // Only the copied output is demoted; the stored context stays as written.
+  const context = normalizeContext(task.context)
+    ? demoteHeadings((task.context ?? '').trim())
+    : 'No context yet.';
+  const tool = task.contextTool || 'no tool set';
+  const updated = formatStamp(task.contextUpdatedAt) ?? 'never';
+
+  return [
+    `# Continue this vibecoding task: ${(task.title ?? '').trim()}`,
+    '',
+    `**Type:** ${typeLabel} · **Stage:** ${stageLabel} · **Owner:** ${task.assignee} · **Due:** ${due}`,
+    '',
+    '## What this task is',
+    description,
+    '',
+    '## Prompt context',
+    `_Last used in ${tool} · updated ${updated}_`,
+    '',
+    context,
+    '',
+    '## What I need from you',
+    'Continue this task from where the context leaves off. If anything is unclear, ask me before writing code.',
+    '',
+  ].join('\n');
+}
+
+function CopyContextButton({ task, onCopy, label }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onCopy(task);
+      }}
+      className="inline-flex items-center gap-1 rounded-full border border-line bg-card px-2 py-0.5 text-[11px] font-semibold text-ink-muted transition-colors duration-state ease-out hover:bg-column hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="9" y="9" width="12" height="12" rx="2" />
+        <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+      </svg>
+      Copy Context
+    </button>
+  );
+}
+
+function TaskCard({ task, onOpen, onHandOff, onCopy }) {
   const isDone = task.status === 'done';
   return (
     <article
@@ -557,14 +639,15 @@ function TaskCard({ task, onOpen, onHandOff }) {
           <DueBadge task={task} />
         </span>
       </button>
-      <div className="flex justify-start px-3 pb-3">
+      <div className="flex items-center justify-start gap-2 px-3 pb-3">
         <HandOff task={task} onHandOff={onHandOff} />
+        <CopyContextButton task={task} onCopy={onCopy} label={`Copy context for ${task.title}`} />
       </div>
     </article>
   );
 }
 
-function Column({ stage, tasks, onOpenTask, onHandOff }) {
+function Column({ stage, tasks, onOpenTask, onHandOff, onCopy }) {
   return (
     <section
       aria-labelledby={`col-${stage.id}`}
@@ -586,7 +669,7 @@ function Column({ stage, tasks, onOpenTask, onHandOff }) {
         <ul className="flex flex-col gap-2">
           {tasks.map((task) => (
             <li key={task.id}>
-              <TaskCard task={task} onOpen={onOpenTask} onHandOff={onHandOff} />
+              <TaskCard task={task} onOpen={onOpenTask} onHandOff={onHandOff} onCopy={onCopy} />
             </li>
           ))}
         </ul>
@@ -630,7 +713,7 @@ function newId() {
  * Add / edit / delete modal.
  * `task` is null for "Add task", or the task being edited.
  */
-function TaskModal({ task, onSave, onDelete, onClose }) {
+function TaskModal({ task, onSave, onDelete, onClose, onCopy }) {
   const isEdit = Boolean(task);
   const [draft, setDraft] = useState(() =>
     task
@@ -854,9 +937,24 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
             </div>
 
             <section aria-labelledby="context-heading" className="border-t border-line pt-4">
-              <h3 id="context-heading" className="font-heading text-[15px] font-semibold text-ink">
-                Prompt context
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="context-heading" className="font-heading text-[15px] font-semibold text-ink">
+                  Prompt context
+                </h3>
+                {/* Copies the current draft, unsaved edits included. */}
+                <CopyContextButton
+                  label="Copy context for this task"
+                  task={{
+                    ...(task ?? {}),
+                    ...draft,
+                    title: draft.title.trim() || 'Untitled task',
+                    dueDate: draft.dueDate || null,
+                    contextTool: draft.contextTool || null,
+                    contextUpdatedAt: task?.contextUpdatedAt ?? null,
+                  }}
+                  onCopy={onCopy}
+                />
+              </div>
               <p className="mt-0.5 text-xs text-ink-muted">
                 The briefing the next AI teammate (or future you) needs to continue.
               </p>
@@ -998,6 +1096,16 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // M10 copy-prompt: copy the Markdown briefing, confirm with the toast.
+  async function copyTask(task) {
+    try {
+      await navigator.clipboard.writeText(taskToPromptMarkdown(task));
+      setToast({ id: Date.now(), message: 'Copied to clipboard' });
+    } catch {
+      setToast({ id: Date.now(), message: "Couldn't copy. Select the text and copy it manually." });
+    }
+  }
+
   function handOff(task, name) {
     setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, assignee: name } : t)));
     setToast({ id: Date.now(), message: `Handed off to ${name}` });
@@ -1043,6 +1151,7 @@ export default function App() {
             tasks={tasks.filter((t) => t.status === stage.id)}
             onOpenTask={openModal}
             onHandOff={handOff}
+            onCopy={copyTask}
           />
         ))}
       </main>
@@ -1050,7 +1159,7 @@ export default function App() {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center"
+        className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center"
       >
         {toast && <Toast key={toast.id} message={toast.message} />}
       </div>
@@ -1062,6 +1171,7 @@ export default function App() {
           onSave={saveTask}
           onDelete={deleteTask}
           onClose={closeModal}
+          onCopy={copyTask}
         />
       )}
     </div>

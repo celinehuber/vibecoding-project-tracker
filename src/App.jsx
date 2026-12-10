@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 /**
  * Vibecoding Project Tracker — starter scaffold.
@@ -144,23 +144,29 @@ function initials(name = '') {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-function TaskCard({ task }) {
+function TaskCard({ task, onOpen }) {
   return (
-    <article className="rounded border border-line bg-card p-3 transition-colors duration-state ease-out hover:border-ink-muted/40">
-      <div className="mb-1.5">
+    <button
+      type="button"
+      onClick={(e) => onOpen(task, e.currentTarget)}
+      aria-label={`Edit task: ${task.title}`}
+      data-task-id={task.id}
+      className="block w-full rounded border border-line bg-card p-3 text-left transition-colors duration-state ease-out hover:border-ink-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
+    >
+      <span className="mb-1.5 block">
         <span className="rounded-sm bg-column px-1.5 py-0.5 text-[10px] font-bold uppercase leading-[14px] tracking-[0.5px] text-ink-muted">
           {task.type}
         </span>
-      </div>
-      <h3 className="font-heading text-[15px] font-semibold leading-5 tracking-[-0.1px] text-ink">
+      </span>
+      <span className="block font-heading text-[15px] font-semibold leading-5 tracking-[-0.1px] text-ink">
         {task.title}
-      </h3>
+      </span>
       {task.description && (
-        <p className="mt-1 line-clamp-2 text-[13px] leading-[19px] text-ink-muted">
+        <span className="mt-1 line-clamp-2 block text-[13px] leading-[19px] text-ink-muted">
           {task.description}
-        </p>
+        </span>
       )}
-      <div className="mt-3 flex items-center justify-between text-xs text-ink-muted">
+      <span className="mt-3 flex items-center justify-between text-xs text-ink-muted">
         <span className="flex items-center gap-1.5">
           <span
             aria-hidden="true"
@@ -175,12 +181,12 @@ function TaskCard({ task }) {
             {formatShortDate(task.dueDate)}
           </time>
         )}
-      </div>
-    </article>
+      </span>
+    </button>
   );
 }
 
-function Column({ stage, tasks }) {
+function Column({ stage, tasks, onOpenTask }) {
   return (
     <section
       aria-labelledby={`col-${stage.id}`}
@@ -202,7 +208,7 @@ function Column({ stage, tasks }) {
         <ul className="flex flex-col gap-2">
           {tasks.map((task) => (
             <li key={task.id}>
-              <TaskCard task={task} />
+              <TaskCard task={task} onOpen={onOpenTask} />
             </li>
           ))}
         </ul>
@@ -211,19 +217,337 @@ function Column({ stage, tasks }) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// M5 crud-modal
+// ---------------------------------------------------------------------------
+
+const fieldClass =
+  'mt-1 block w-full rounded border border-line bg-card px-3 py-2 text-[13px] text-ink transition-colors duration-state ease-out focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand motion-reduce:transition-none';
+const labelClass = 'block text-xs font-semibold text-ink';
+const primaryBtn =
+  'inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-on-brand transition-opacity duration-state ease-out hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none';
+const secondaryBtn =
+  'inline-flex items-center rounded-full border border-line bg-card px-4 py-2 text-[13px] font-semibold text-ink transition-colors duration-state ease-out hover:bg-column focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none';
+
+function emptyDraft() {
+  return {
+    title: '',
+    description: '',
+    type: 'feature',
+    status: 'todo',
+    assignee: TEAM[0],
+    dueDate: '',
+  };
+}
+
+function newId() {
+  return typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : String(Date.now());
+}
+
+/**
+ * Add / edit / delete modal.
+ * `task` is null for "Add task", or the task being edited.
+ */
+function TaskModal({ task, onSave, onDelete, onClose }) {
+  const isEdit = Boolean(task);
+  const [draft, setDraft] = useState(() =>
+    task
+      ? {
+          title: task.title,
+          description: task.description ?? '',
+          type: task.type,
+          status: task.status,
+          assignee: task.assignee,
+          dueDate: task.dueDate ?? '',
+        }
+      : emptyDraft()
+  );
+  const [titleError, setTitleError] = useState('');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [shown, setShown] = useState(false);
+  const dialogRef = useRef(null);
+  const titleRef = useRef(null);
+
+  // Enter transition + focus the first field.
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setShown(true));
+    titleRef.current?.focus();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // Esc closes; Tab stays inside the dialog.
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const focusables = dialogRef.current.querySelectorAll(
+        'button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  function update(field) {
+    return (e) => {
+      const value = e.target.value;
+      setDraft((d) => ({ ...d, [field]: value }));
+      if (field === 'title' && value.trim()) setTitleError('');
+    };
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    const title = draft.title.trim();
+    if (!title) {
+      setTitleError('Add a title to save this task.');
+      titleRef.current?.focus();
+      return;
+    }
+    onSave({
+      ...draft,
+      title,
+      description: draft.description.trim(),
+      dueDate: draft.dueDate || null,
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={`absolute inset-0 bg-ink/50 motion-safe:transition-opacity motion-safe:duration-enter motion-safe:ease-enter ${
+          shown ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="task-modal-title"
+        className={`relative w-full max-w-md rounded-md border border-line bg-card p-6 text-ink motion-safe:transition motion-safe:duration-enter motion-safe:ease-enter ${
+          shown ? 'opacity-100 motion-safe:translate-y-0' : 'opacity-0 motion-safe:translate-y-2'
+        }`}
+      >
+        <div className="mb-4 flex items-start justify-between">
+          <h2 id="task-modal-title" className="font-heading text-lg font-semibold tracking-[-0.2px]">
+            {confirmingDelete ? 'Delete task' : isEdit ? 'Edit task' : 'Add task'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="-mr-2 -mt-1 flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors duration-state ease-out hover:bg-column hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand motion-reduce:transition-none"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {confirmingDelete ? (
+          <div role="alertdialog" aria-labelledby="delete-confirm-text">
+            <p id="delete-confirm-text" className="text-[13px] leading-[19px] text-ink">
+              Delete this task? Its prompt context is deleted too.
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" className={secondaryBtn} onClick={() => setConfirmingDelete(false)} autoFocus>
+                Cancel
+              </button>
+              <button type="button" className={primaryBtn} onClick={() => onDelete(task.id)}>
+                Delete
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <div>
+              <label htmlFor="task-title" className={labelClass}>
+                Title
+              </label>
+              <input
+                ref={titleRef}
+                id="task-title"
+                type="text"
+                value={draft.title}
+                onChange={update('title')}
+                aria-required="true"
+                aria-invalid={titleError ? 'true' : 'false'}
+                aria-describedby={titleError ? 'task-title-error' : undefined}
+                className={`${fieldClass} ${titleError ? 'border-due-alarm focus:border-due-alarm focus:ring-due-alarm' : ''}`}
+              />
+              {titleError && (
+                <p id="task-title-error" className="mt-1 text-xs font-semibold text-due-alarm">
+                  {titleError}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="task-description" className={labelClass}>
+                Description
+              </label>
+              <textarea
+                id="task-description"
+                rows={3}
+                value={draft.description}
+                onChange={update('description')}
+                className={`${fieldClass} resize-y`}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="task-type" className={labelClass}>
+                  Type
+                </label>
+                <select id="task-type" value={draft.type} onChange={update('type')} className={fieldClass}>
+                  <option value="feature">Feature</option>
+                  <option value="bug">Bug</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="task-status" className={labelClass}>
+                  Status
+                </label>
+                <select id="task-status" value={draft.status} onChange={update('status')} className={fieldClass}>
+                  {STAGES.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="task-assignee" className={labelClass}>
+                  Assignee
+                </label>
+                <select id="task-assignee" value={draft.assignee} onChange={update('assignee')} className={fieldClass}>
+                  {TEAM.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="task-due" className={labelClass}>
+                  Due date <span className="font-normal text-ink-muted">(optional)</span>
+                </label>
+                <input
+                  id="task-due"
+                  type="date"
+                  value={draft.dueDate}
+                  onChange={update('dueDate')}
+                  className={`${fieldClass} tabular-nums`}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              {isEdit ? (
+                <button type="button" className={secondaryBtn} onClick={() => setConfirmingDelete(true)}>
+                  Delete
+                </button>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-2">
+                <button type="button" className={secondaryBtn} onClick={onClose}>
+                  Cancel
+                </button>
+                <button type="submit" className={primaryBtn}>
+                  {isEdit ? 'Save' : 'Add task'}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   // SEED_TASKS are only used when localStorage has no 'vibetracker.tasks' yet.
   const [tasks, setTasks] = useLocalStorage('vibetracker.tasks', SEED_TASKS);
 
-  // TODO M5 crud-modal:
-  //   const [editing, setEditing] = useState(null);
-  //
+  // M5 crud-modal: null = closed, { task: null } = add, { task } = edit.
+  const [editing, setEditing] = useState(null);
+  const openerRef = useRef(null);
+
   // TODO M11 project-deliverables:
   //   const [anchors, setAnchors] = useLocalStorage('vibetracker.anchors', [...]);
 
+  function openModal(task, opener) {
+    openerRef.current = opener ?? null;
+    setEditing({ task });
+  }
+
+  function closeModal() {
+    setEditing(null);
+    // Return focus to whatever opened the modal (if it still exists).
+    // A card that moved to another column is re-rendered, so look it up by id.
+    const opener = openerRef.current;
+    const taskId = opener?.dataset?.taskId;
+    requestAnimationFrame(() => {
+      const target =
+        opener && document.contains(opener)
+          ? opener
+          : taskId && document.querySelector(`[data-task-id="${taskId}"]`);
+      target?.focus();
+    });
+  }
+
+  function saveTask(fields) {
+    if (editing?.task) {
+      const id = editing.task.id;
+      // Keep id, createdDate and the M9 context fields unchanged.
+      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...fields } : t)));
+    } else {
+      setTasks((prev) => [
+        ...prev,
+        {
+          id: newId(),
+          ...fields,
+          createdDate: isoDate(0),
+          context: '',
+          contextTool: null,
+          contextUpdatedAt: null,
+        },
+      ]);
+    }
+    closeModal();
+  }
+
+  function deleteTask(id) {
+    setTasks((prev) => prev.filter((t) => t.id !== id));
+    setEditing(null);
+    // The card is gone, so fall back to the "Add task" button.
+    requestAnimationFrame(() => document.getElementById('add-task-button')?.focus());
+  }
+
   return (
     <div className="min-h-screen bg-surface p-6 font-sans text-ink">
-      <header className="mb-6 flex items-end justify-between">
+      <header className="mb-6 flex items-end justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-[-0.4px] text-ink">
             Vibe Tracker
@@ -232,7 +556,14 @@ export default function App() {
             Every task remembers the prompt that built it.
           </p>
         </div>
-        {/* TODO M5 crud-modal: "Add task" black pill button goes here. */}
+        <button
+          id="add-task-button"
+          type="button"
+          className={primaryBtn}
+          onClick={(e) => openModal(null, e.currentTarget)}
+        >
+          <span aria-hidden="true">+</span> Add task
+        </button>
       </header>
 
       {/* TODO M11 project-deliverables: render the Anchor Board (Presentation / Demo / Report / Documentation) above the board. */}
@@ -243,9 +574,20 @@ export default function App() {
             key={stage.id}
             stage={stage}
             tasks={tasks.filter((t) => t.status === stage.id)}
+            onOpenTask={openModal}
           />
         ))}
       </main>
+
+      {editing && (
+        <TaskModal
+          key={editing.task?.id ?? 'new'}
+          task={editing.task}
+          onSave={saveTask}
+          onDelete={deleteTask}
+          onClose={closeModal}
+        />
+      )}
     </div>
   );
 }

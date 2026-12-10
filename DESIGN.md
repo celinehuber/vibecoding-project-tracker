@@ -48,19 +48,19 @@ Shown as a small uppercase tag (text color on tint background), never as a color
 |---|---|---|
 | `feature` | `#5B21B6` | Tag text / icon for cards of type `feature` |
 | `feature-tint` | `#EDE9FE` | Tag background for `feature` |
-| `bug` | `#86198F` | Tag text / icon for cards of type `bug` |
-| `bug-tint` | `#FAE8FF` | Tag background for `bug` |
+| `bug` | `#1A1C1C` | Tag text / icon for cards of type `bug` (ink) |
+| `bug-tint` | `#E5D900` | Tag background for `bug` (solid citron yellow — yellow only ever means "bug") |
 
 ### Due-date states (M8 `due-tint`)
 
 | State | Tokens | Rule |
 |---|---|---|
 | Calm | `due-calm` `#15803D` / `due-calm-tint` `#DCFCE7` | Due in 24 h or more |
-| Warning | `due-warning` `#E5D900` / `due-warning-tint` `#FEF9C3` | Due in less than 24 h · label "Due soon" (or "Today") |
+| Warning | `due-warning` `#EA580C` / `due-warning-tint` `#FFEDD5` | Due in less than 24 h · label "Due soon" (or "Today") |
 | Alarm | `due-alarm` `#701A75` / `due-alarm-tint` `#FAE8FF` | Past due · label "Overdue" |
 | Neutral | `due-neutral` `#EEEEED` | Task is done (overrides the date) |
 
-**Rule:** `due-warning` (`#E5D900`) is **never** used for text or as an unlabeled dot — it is only 1.5:1 on white. Use it as a fill/dot next to an ink text label, or use `due-warning-tint` behind `ink` text.
+**Rule:** `due-warning` `#EA580C` is only used as a dot or border next to an ink text label. Behind text, use `due-warning-tint` `#FFEDD5` with `ink` text.
 
 ### Contrast ratios (WCAG)
 
@@ -69,12 +69,12 @@ Shown as a small uppercase tag (text color on tint background), never as a color
 | `ink` on `surface` | 16.2 : 1 |
 | `ink-muted` on `card` | 9.4 : 1 |
 | `feature` on `feature-tint` | 7.6 : 1 |
-| `bug` on `bug-tint` | 7.1 : 1 |
+| `bug` on `bug-tint` (ink on yellow) | 11.6 : 1 |
 | `due-calm` on `due-calm-tint` | 4.6 : 1 |
-| `ink` on `due-warning-tint` | 15.9 : 1 |
+| `ink` on `due-warning-tint` (`#FFEDD5`) | 14.9 : 1 |
 | white on `due-alarm` | 10.0 : 1 |
 | `ink` on `due-neutral` | 14.7 : 1 |
-| `due-warning` on white | 1.5 : 1 — decorative only, see rule above |
+| `due-warning` on white | 3.6 : 1 — dot / border only, see rule above |
 
 ## 3. Typography
 

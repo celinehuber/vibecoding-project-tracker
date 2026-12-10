@@ -144,6 +144,81 @@ function initials(name = '') {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
+// ---------------------------------------------------------------------------
+// M6 tag-style
+// ---------------------------------------------------------------------------
+
+/** Visual config per task type. Type is shown only through the tag, never a side stripe. */
+const TYPE_STYLES = {
+  feature: {
+    label: 'Feature',
+    tag: 'bg-feature-tint text-feature',
+    icon: <span aria-hidden="true">✦</span>,
+  },
+  bug: {
+    label: 'Bug',
+    tag: 'bg-bug-tint text-bug',
+    icon: (
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="currentColor">
+        <path d="M5 2h1.5v20H5zM8 3h11l-2.5 4.5L19 12H8z" />
+      </svg>
+    ),
+  },
+};
+
+const tagBase =
+  'inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[10px] font-bold uppercase leading-[14px] tracking-[0.5px]';
+
+/** Small uppercase type tag (FEATURE / BUG). Reused on cards and in the modal. */
+function TypeTag({ type }) {
+  const style = TYPE_STYLES[type] ?? TYPE_STYLES.feature;
+  return (
+    <span className={`${tagBase} ${style.tag}`}>
+      {style.icon}
+      {style.label}
+    </span>
+  );
+}
+
+/** Feature / Bug toggle buttons for the modal. Arrow keys switch between them. */
+function TypeToggle({ value, onChange, labelledBy }) {
+  const types = Object.keys(TYPE_STYLES);
+  const refs = useRef({});
+
+  function onKeyDown(e) {
+    const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    const next = types[(types.indexOf(value) + dir + types.length) % types.length];
+    onChange(next);
+    refs.current[next]?.focus();
+  }
+
+  return (
+    <div role="group" aria-labelledby={labelledBy} className="mt-1 flex gap-2" onKeyDown={onKeyDown}>
+      {types.map((type) => {
+        const style = TYPE_STYLES[type];
+        const pressed = value === type;
+        return (
+          <button
+            key={type}
+            ref={(el) => (refs.current[type] = el)}
+            type="button"
+            aria-pressed={pressed}
+            onClick={() => onChange(type)}
+            className={`${tagBase} flex-1 justify-center border py-2 transition-colors duration-state ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none ${
+              pressed ? `${style.tag} border-current` : 'border-line bg-card text-ink-muted hover:bg-column'
+            }`}
+          >
+            {style.icon}
+            {style.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function TaskCard({ task, onOpen }) {
   return (
     <button
@@ -154,9 +229,7 @@ function TaskCard({ task, onOpen }) {
       className="block w-full rounded border border-line bg-card p-3 text-left transition-colors duration-state ease-out hover:border-ink-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
     >
       <span className="mb-1.5 block">
-        <span className="rounded-sm bg-column px-1.5 py-0.5 text-[10px] font-bold uppercase leading-[14px] tracking-[0.5px] text-ink-muted">
-          {task.type}
-        </span>
+        <TypeTag type={task.type} />
       </span>
       <span className="block font-heading text-[15px] font-semibold leading-5 tracking-[-0.1px] text-ink">
         {task.title}
@@ -348,9 +421,12 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
         }`}
       >
         <div className="mb-4 flex items-start justify-between">
-          <h2 id="task-modal-title" className="font-heading text-lg font-semibold tracking-[-0.2px]">
-            {confirmingDelete ? 'Delete task' : isEdit ? 'Edit task' : 'Add task'}
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 id="task-modal-title" className="font-heading text-lg font-semibold tracking-[-0.2px]">
+              {confirmingDelete ? 'Delete task' : isEdit ? 'Edit task' : 'Add task'}
+            </h2>
+            <TypeTag type={draft.type} />
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -416,13 +492,14 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="task-type" className={labelClass}>
+                <span id="task-type-label" className={labelClass}>
                   Type
-                </label>
-                <select id="task-type" value={draft.type} onChange={update('type')} className={fieldClass}>
-                  <option value="feature">Feature</option>
-                  <option value="bug">Bug</option>
-                </select>
+                </span>
+                <TypeToggle
+                  value={draft.type}
+                  onChange={(type) => setDraft((d) => ({ ...d, type }))}
+                  labelledBy="task-type-label"
+                />
               </div>
               <div>
                 <label htmlFor="task-status" className={labelClass}>

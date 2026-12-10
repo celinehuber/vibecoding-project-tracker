@@ -19,15 +19,15 @@ export default {
         // Task type (M6 tag-style)
         feature: '#5B21B6',
         'feature-tint': '#EDE9FE',
-        bug: '#86198F',
-        'bug-tint': '#FAE8FF',
+        bug: '#1A1C1C', // ink tag text on yellow (11.6:1)
+        'bug-tint': '#E5D900', // solid citron yellow, yellow only means "bug"
 
         // Due-date states (M8 due-tint)
         // calm = due in 24 h or more, warning = < 24 h, alarm = past due, neutral = done
         'due-calm': '#15803D',
         'due-calm-tint': '#DCFCE7',
-        'due-warning': '#E5D900', // never for text or as an unlabeled dot (1.5:1 on white)
-        'due-warning-tint': '#FEF9C3',
+        'due-warning': '#EA580C', // only as a dot or border next to an ink text label
+        'due-warning-tint': '#FFEDD5',
         'due-alarm': '#701A75',
         'due-alarm-tint': '#FAE8FF',
         'due-neutral': '#EEEEED',

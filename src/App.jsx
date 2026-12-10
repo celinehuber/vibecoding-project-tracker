@@ -1018,6 +1018,143 @@ function TaskModal({ task, onSave, onDelete, onClose, onCopy }) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// M11 project-deliverables
+// ---------------------------------------------------------------------------
+
+/** The four pinned deliverable slots (locked Anchor model: { id, label, url }). */
+const DEFAULT_ANCHORS = [
+  { id: 'presentation', label: 'Presentation', url: null },
+  { id: 'demo', label: 'Demo', url: null },
+  { id: 'report', label: 'Report', url: null },
+  { id: 'documentation', label: 'Documentation', url: null },
+];
+
+/**
+ * Normalize user input into a URL.
+ * Returns { url } (url may be null to clear) or { error }.
+ */
+function normalizeUrl(input) {
+  const raw = (input ?? '').trim();
+  if (!raw) return { url: null };
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const u = new URL(withScheme);
+    const hostOk = u.hostname === 'localhost' || u.hostname.includes('.');
+    if (!hostOk || /\s/.test(raw)) return { error: 'Enter a valid link' };
+    return { url: withScheme };
+  } catch {
+    return { error: 'Enter a valid link' };
+  }
+}
+
+function AnchorCard({ anchor, onChange }) {
+  const [value, setValue] = useState(anchor.url ?? '');
+  const [error, setError] = useState('');
+  const inputId = `anchor-${anchor.id}`;
+  const errorId = `${inputId}-error`;
+  const linked = Boolean(anchor.url);
+
+  // Keep the field in sync if the stored url changes elsewhere (not while typing).
+  const inputRef = useRef(null);
+  useEffect(() => {
+    if (document.activeElement !== inputRef.current) setValue(anchor.url ?? '');
+  }, [anchor.url]);
+
+  function commit() {
+    const result = normalizeUrl(value);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setError('');
+    setValue(result.url ?? '');
+    if (result.url !== (anchor.url ?? null)) onChange(anchor.id, result.url);
+  }
+
+  return (
+    <div className="rounded-md border border-line bg-card p-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="truncate font-heading text-[14px] font-semibold leading-5 text-ink">{anchor.label}</h3>
+        <div className="flex shrink-0 items-center gap-2 text-[11px] font-semibold text-ink-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 rounded-full ${linked ? 'bg-due-calm' : 'ring-1 ring-inset ring-line'}`}
+            />
+            {linked ? 'Linked' : 'No link yet'}
+          </span>
+          {linked && (
+            <a
+              href={anchor.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${anchor.label}`}
+              className="rounded-sm text-ink underline underline-offset-2 transition-colors duration-state ease-out hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
+            >
+              Open
+            </a>
+          )}
+        </div>
+      </div>
+      <label htmlFor={inputId} className="sr-only">
+        {anchor.label} link
+      </label>
+      <input
+        ref={inputRef}
+        id={inputId}
+        type="url"
+        inputMode="url"
+        placeholder="https://…"
+        value={value}
+        onChange={(e) => {
+          const next = e.target.value;
+          setValue(next);
+          if (error) setError('');
+          // Save valid input right away, so a reload before blur/Enter doesn't lose it.
+          // Invalid input is only flagged on blur/Enter.
+          const result = normalizeUrl(next);
+          if (!result.error && result.url !== (anchor.url ?? null)) onChange(anchor.id, result.url);
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          }
+        }}
+        aria-invalid={error ? 'true' : 'false'}
+        aria-describedby={error ? errorId : undefined}
+        className={`${fieldClass} !mt-2 !py-1.5 !text-[12px] ${error ? '!border-due-alarm' : ''}`}
+      />
+      {error && (
+        <p id={errorId} className="mt-1 text-[11px] font-semibold text-due-alarm">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AnchorBoard({ anchors, onChange }) {
+  const linkedCount = anchors.filter((a) => a.url).length;
+  return (
+    <section aria-label="Project deliverables" className="mb-4">
+      <div className="mb-1.5 flex items-baseline gap-2">
+        <h2 className="font-heading text-[13px] font-semibold leading-4 text-ink">Deliverables</h2>
+        <span className="text-xs leading-4 tabular-nums text-ink-muted">
+          {linkedCount} / {anchors.length} linked
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {anchors.map((anchor) => (
+          <AnchorCard key={anchor.id} anchor={anchor} onChange={onChange} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   // SEED_TASKS are only used when localStorage has no 'vibetracker.tasks' yet.
   const [tasks, setTasks] = useLocalStorage('vibetracker.tasks', SEED_TASKS);
@@ -1026,8 +1163,12 @@ export default function App() {
   const [editing, setEditing] = useState(null);
   const openerRef = useRef(null);
 
-  // TODO M11 project-deliverables:
-  //   const [anchors, setAnchors] = useLocalStorage('vibetracker.anchors', [...]);
+  // M11 project-deliverables: four pinned deliverable links.
+  const [anchors, setAnchors] = useLocalStorage('vibetracker.anchors', DEFAULT_ANCHORS);
+
+  function updateAnchor(id, url) {
+    setAnchors((prev) => prev.map((a) => (a.id === id ? { ...a, url } : a)));
+  }
 
   function openModal(task, opener) {
     openerRef.current = opener ?? null;
@@ -1139,7 +1280,7 @@ export default function App() {
         </button>
       </header>
 
-      {/* TODO M11 project-deliverables: render the Anchor Board (Presentation / Demo / Report / Documentation) above the board. */}
+      <AnchorBoard anchors={anchors} onChange={updateAnchor} />
 
       <DriverStrip tasks={tasks} />
 

@@ -30,6 +30,7 @@ export default {
         // Due-date states (M8 due-tint)
         // calm = due in 24 h or more, warning = < 24 h, alarm = past due, neutral = done
         // Due state is the only color on the board: a very soft card tint + border + badge.
+        'due-calm': '#15803D', // "Linked" dot on deliverable anchors (always next to a text label)
         'due-calm-tint': '#FFFFFF',
         'due-warning': '#EA580C', // only as a dot next to a text label
         'due-warning-tint': '#FFF7ED',

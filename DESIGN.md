@@ -43,6 +43,7 @@ All tokens live in `theme.extend.colors` in `tailwind.config.js` under exactly t
 | `ink-muted` | `#47464B` | Captions, dates, counts, secondary labels |
 | `avatar-ai` | `#EDE9FE` | Background of the AI teammate 1 avatar |
 | `avatar-ai-text` | `#5B21B6` | Initials on `avatar-ai` |
+| `due-calm` | `#15803D` | "Linked" dot on deliverable anchors (M11), always next to the text "Linked" |
 
 ### Task type (M6 `tag-style`)
 

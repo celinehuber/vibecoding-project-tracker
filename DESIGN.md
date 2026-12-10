@@ -44,7 +44,7 @@ All tokens live in `theme.extend.colors` in `tailwind.config.js`.
 | `ink` | `#1A1C1C` | Titles and body text |
 | `ink-muted` | `#3D3C40` | Descriptions, captions, counts (darkened so it stays ≥ 4.5:1 on the glows) |
 | `done-action` | `#5F5E5A` | Copy pill and avatar on done cards |
-| `avatar-ai` / `avatar-ai-text` | `#D9D400` / `#1A1C1C` | AI teammate avatars (lime, ink initials). You: `brand` with white initials |
+| `avatar-ai` | `#D9D400` | Lime accent inside the character avatars (Cia's sparkle, Stitch's face). `avatar-ai-text` is no longer used |
 
 ### Task type (M6 `tag-style`)
 
@@ -64,7 +64,7 @@ Shown as a **soft radial glow from the card's top-right corner over white** (`ra
 | Calm | Due later than today | `due-calm-glow` `#CFE6DB` | "in {n} days" · `due-calm` `#0F5132` on `due-calm-tint` `#D9EDE3` |
 | Warning | Due today (< 24 h) | `due-warning-glow` `#FFD27A` | "Due in {h} h" (hours to end of the due day) · `ink` on `due-warning` `#FBBF24` |
 | Alarm | Past due | `due-alarm-glow-2` `#F78FB3` | "Overdue · {n} days" · `due-alarm` `#9F1239` on `due-alarm-tint` `#FBCFE0` |
-| Neutral | Task is done (overrides the date) | none · card `due-neutral` `#F7F7F5` | "✓ Done" in `ink-muted`; title, text, tag and avatar muted |
+| Neutral | Task is done (overrides the date) | none · card `due-neutral` `#F7F7F5` | "✓ Done" in `ink-muted`; title, text, tag muted, avatar `grayscale` |
 | No due date | — | none, plain white | no badge |
 
 The glow hex values are mirrored in `GLOWS` in `src/App.jsx` (inline style, because Tailwind can't build a multi-stop radial gradient from tokens). Keep both in sync.
@@ -98,7 +98,7 @@ All text is at least 4.5 : 1.
 | `due-calm` on `ontrack-glow` | 5.8 : 1 |
 | `feature` on white | 17.1 : 1 |
 | `bug` on `bug-tint` (white on ink) | 17.1 : 1 |
-| `avatar-ai-text` on `avatar-ai` | 10.9 : 1 |
+| Avatars | Decorative and `aria-hidden`; the name next to them is the accessible label, so 3:1 graphic contrast is not required |
 | white on `done-action` | 6.5 : 1 |
 | `due-alarm` on white (inline errors) | 8.0 : 1 |
 
@@ -125,7 +125,7 @@ Sizes:
 
 ### Radius
 
-`tailwind.config.js` → `borderRadius`: `tile` 24px (summary tiles, deliverables, columns, modal) · `card` 20px (task cards, menus) · `field` 12px (all inputs, selects, textareas) · `input` 12px (menu items) · `full` (pills, avatars, badges). `sm` / `DEFAULT` / `md` stay for small details.
+`tailwind.config.js` → `borderRadius`: `tile` 24px (summary tiles, deliverables, columns, modal) · `card` 20px (task cards, menus) · `field` 12px (all inputs, selects, textareas) · `input` 12px (menu items) · `full` (pills, Cia's avatar, badges) · AI avatars use `rounded-[26%]` to match their square art. `sm` / `DEFAULT` / `md` stay for small details.
 
 ## 4. Component principles
 
@@ -133,7 +133,7 @@ Sizes:
 - **Header:** "Vibe Tracker" 44px bold + tagline; "Add task" is a large black pill (px-7 py-4, 18px).
 - **Top row:** grid `1fr 1fr 2fr`, 24px gap, white tiles, p-8, ~220px tall: Needs attention · On track · Deliverables.
 - **Deliverables tile:** heading + "{n} / 4 linked", four progress segments top-right (`ink` when linked, `line` when empty), 2×2 grid of label + borderless `surface` input (h-14, "Paste link…"). The link status stays available to screen readers; "Open ↗" appears when linked.
-- **Driver strip + legend:** one row, space-between. White pills with 40px avatar, name and open count.
+- **Driver strip + legend:** one row, space-between. White pills with 40px avatar, name and open count. Each pill is a toggle button (`aria-pressed`) that filters the board to that teammate; pressed = `brand` pill with white text and a white ring around the avatar. Click again to show everyone. Column counts follow the filter; the summary tiles always count the whole board.
 - **Columns:** `column` track, 24px radius, p-4, 24px gap, min-height 520px. Header: label + count in a white circle + a "+" button that opens "Add task" with that stage preset.
 - **Cards:** white, 20px radius, no border, no shadow. Due glow + badge per §2. Bottom row: "Hand off…" as plain text (hover underline) and "Copy context" as a black pill (`done-action` on done cards). Hover lifts the card by 2px in 120ms (motion-safe only).
 - **Modal:** centered white sheet, 24px radius, no border, borderless `surface` inputs with a 2px `ink` focus ring, black primary pill, soft `surface` secondary pill. Enters over 200ms.
@@ -177,3 +177,19 @@ Sentence case, direct and calm, no exclamation marks.
 ---
 
 *DESIGN.md version: M12 redesign (from hackathon-starter v1)*
+
+## Avatars
+
+Character avatars replace initials. They are inline SVG (`Avatar` in `src/App.jsx`, viewBox 100×100), so they stay crisp at 24 (`xs`), 32 (`sm`, menus) and 40px (`md`, strip and cards). Always `aria-hidden`; the name is always shown as text, with "· AI" for AI teammates.
+
+| Teammate | Shape | Base | Details |
+|---|---|---|---|
+| Cia (you) | circle | `#1A1C1C` | white winking face, pink cheeks `#E8919B`, lime sparkle `#D9D400` |
+| Claude Code | rounded square | `#FFAE00` amber | ink terminal face `>_`, pale drop `#FFF3CF` |
+| Codex | rounded square | `#F03272` pink | white glasses with ink rims, buck teeth |
+| Google Stitch | rounded square | `#0F4C45` dark green | lime button eye, X eye and stitched mouth, pink thread `#F2A0B0` |
+
+- Only the human is a circle, so human vs. AI also reads by shape, not just by the "· AI" label.
+- Done cards: avatar gets `grayscale`, never opacity.
+- A name outside `TEAM` falls back to an ink circle with white initials.
+

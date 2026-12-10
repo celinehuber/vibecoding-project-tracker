@@ -56,10 +56,12 @@ export function useLocalStorage(key, initialValue) {
   const [value, setValue] = useState(() => {
     try {
       const raw = window.localStorage.getItem(key);
-      return raw != null ? JSON.parse(raw) : initialValue;
+      if (raw != null) return JSON.parse(raw);
     } catch {
-      return initialValue;
+      /* unreadable entry: fall back to the initial value */
     }
+    // A function is called once, so seeds with relative dates are built on first load.
+    return typeof initialValue === 'function' ? initialValue() : initialValue;
   });
 
   useEffect(() => {
@@ -84,50 +86,6 @@ function isoDate(offset = 0) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
-
-/** Seed tasks so the board isn't empty on first load. Dates are relative to today. */
-const SEED_TASKS = [
-  {
-    id: 'seed-hero-copy',
-    title: 'Hero copy',
-    description: 'Write the headline and subline for the portfolio landing page.',
-    type: 'feature',
-    status: 'todo',
-    assignee: TEAM[0],
-    dueDate: isoDate(3),
-    createdDate: isoDate(-1),
-  },
-  {
-    id: 'seed-fix-nav',
-    title: 'Fix nav',
-    description: 'Mobile menu does not close after tapping a link.',
-    type: 'bug',
-    status: 'in-progress',
-    assignee: TEAM[1],
-    dueDate: isoDate(0),
-    createdDate: isoDate(-2),
-  },
-  {
-    id: 'seed-about-page',
-    title: 'About page',
-    description: 'Short bio, photo and a list of tools I vibecode with.',
-    type: 'feature',
-    status: 'review',
-    assignee: TEAM[2],
-    dueDate: isoDate(-1),
-    createdDate: isoDate(-4),
-  },
-  {
-    id: 'seed-prd-done',
-    title: 'PRD done',
-    description: 'Review the PRD, fill in the TODOs and tag prd-done.',
-    type: 'feature',
-    status: 'done',
-    assignee: TEAM[0],
-    dueDate: isoDate(-2),
-    createdDate: isoDate(-3),
-  },
-];
 
 /** 'YYYY-MM-DD' → 'Dec 12' (no timezone shift). */
 function formatShortDate(iso) {
@@ -230,24 +188,96 @@ function isAI(name) {
   return TEAM.indexOf(name) > 0;
 }
 
-/** Avatar look: you = black with white initials, AI teammates = lime with ink initials. */
-function avatarStyle(name) {
-  return isAI(name) ? 'bg-avatar-ai text-avatar-ai-text' : 'bg-brand text-on-brand';
+/**
+ * Character avatars, drawn as inline SVG (viewBox 100×100) so they stay crisp
+ * from 24 to 40px. Always aria-hidden: the name next to them carries meaning.
+ * You (Cia) are the only circle; AI teammates are rounded squares.
+ */
+const AVATAR_INK = '#1A1C1C';
+const AVATAR_LIME = '#D9D400';
+const AVATAR_ART = {
+  Cia: (
+    <>
+      <circle cx="50" cy="50" r="50" fill={AVATAR_INK} />
+      <path d="M80 8 L83.5 17 L93 20.5 L83.5 24 L80 33 L76.5 24 L67 20.5 L76.5 17 Z" fill={AVATAR_LIME} />
+      <circle cx="36" cy="45" r="7.5" fill="#FFFFFF" />
+      <rect x="56" y="41.5" width="20" height="7" rx="3.5" fill="#FFFFFF" />
+      <circle cx="26" cy="58" r="6.5" fill="#E8919B" />
+      <circle cx="74" cy="58" r="6.5" fill="#E8919B" />
+      <path d="M35 64 Q50 75 65 64" fill="none" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" />
+    </>
+  ),
+  'Claude Code': (
+    <>
+      <rect width="100" height="100" rx="26" fill="#FFAE00" />
+      <path d="M82 15 Q86.5 23 82 27 Q77.5 23 82 15 Z" fill="#FFF3CF" />
+      <circle cx="35" cy="42" r="6.5" fill={AVATAR_INK} />
+      <rect x="59" y="33" width="9" height="17" rx="2" fill={AVATAR_INK} />
+      <path d="M32 61 L42 67.5 L32 74" fill="none" stroke={AVATAR_INK} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M49 74 H66" fill="none" stroke={AVATAR_INK} strokeWidth="6" strokeLinecap="round" />
+    </>
+  ),
+  Codex: (
+    <>
+      <rect width="100" height="100" rx="26" fill="#F03272" />
+      <circle cx="33" cy="41" r="13" fill="#FFFFFF" stroke={AVATAR_INK} strokeWidth="5" />
+      <circle cx="67" cy="41" r="13" fill="#FFFFFF" stroke={AVATAR_INK} strokeWidth="5" />
+      <path d="M46 41 H54" stroke={AVATAR_INK} strokeWidth="4" />
+      <circle cx="31" cy="37" r="5" fill={AVATAR_INK} />
+      <circle cx="65" cy="37" r="5" fill={AVATAR_INK} />
+      <path d="M36 65 Q50 71 64 65" fill="none" stroke={AVATAR_INK} strokeWidth="5" strokeLinecap="round" />
+      <rect x="44" y="68" width="5.5" height="8" rx="1.5" fill="#FFFFFF" />
+      <rect x="50.5" y="68" width="5.5" height="8" rx="1.5" fill="#FFFFFF" />
+    </>
+  ),
+  'Google Stitch': (
+    <>
+      <rect width="100" height="100" rx="26" fill="#0F4C45" />
+      <path d="M77 22 Q84 11 92 21" fill="none" stroke="#F2A0B0" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="35" cy="42" r="9" fill={AVATAR_LIME} />
+      <circle cx="32.5" cy="39.5" r="2" fill="#0F4C45" />
+      <circle cx="37.5" cy="45" r="2" fill="#0F4C45" />
+      <path d="M59 35 L73 49 M73 35 L59 49" stroke={AVATAR_LIME} strokeWidth="5" strokeLinecap="round" />
+      <path d="M29 64 Q50 73 71 64" fill="none" stroke={AVATAR_LIME} strokeWidth="4" strokeLinecap="round" />
+      <path d="M33 61 L31 70 M43 64 L42 73 M53 64.5 L54 73.5 M64 62 L66 71" stroke={AVATAR_LIME} strokeWidth="3.5" strokeLinecap="round" />
+    </>
+  ),
+};
+
+/** Fallback for a name outside TEAM: ink circle with initials. */
+function FallbackAvatarArt({ name }) {
+  return (
+    <>
+      <circle cx="50" cy="50" r="50" fill={AVATAR_INK} />
+      <text x="50" y="50" dy="0.35em" textAnchor="middle" fill="#FFFFFF" fontSize="36" fontWeight="700" fontFamily="Mulish, sans-serif">
+        {initials(name)}
+      </text>
+    </>
+  );
 }
 
-function Avatar({ name, size = 'md', muted = false }) {
+/** Rounding of the avatar's outer shape, so rings and focus follow it. */
+function avatarShape(name) {
+  return name === TEAM[0] || !AVATAR_ART[name] ? 'rounded-full' : 'rounded-[26%]';
+}
+
+function Avatar({ name, size = 'md', muted = false, ringed = false }) {
   const sizes = {
-    md: 'h-10 w-10 text-[13px]', // 40px
-    sm: 'h-8 w-8 text-[11px]',
+    md: 'h-10 w-10', // 40px
+    sm: 'h-8 w-8', // 32px
+    xs: 'h-6 w-6', // 24px
   };
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold ${sizes[size]} ${
-        muted ? 'bg-done-action text-on-brand' : avatarStyle(name)
+      data-avatar={name}
+      className={`inline-flex shrink-0 ${sizes[size]} ${avatarShape(name)} ${muted ? 'grayscale' : ''} ${
+        ringed ? 'ring-2 ring-on-brand ring-offset-0' : ''
       }`}
     >
-      {initials(name)}
+      <svg viewBox="0 0 100 100" className="h-full w-full" focusable="false">
+        {AVATAR_ART[name] ?? <FallbackAvatarArt name={name} />}
+      </svg>
     </span>
   );
 }
@@ -377,25 +407,36 @@ function Toast({ message }) {
 }
 
 /** One pill per TEAM member with their open (not done) task count. */
-function DriverStrip({ tasks }) {
+/**
+ * One pill per TEAM member with their open (not done) task count.
+ * Each pill is a toggle button: pressed = board filtered to that person.
+ */
+function DriverStrip({ tasks, active, onToggle }) {
   return (
-    <section aria-label="Who is driving" className="flex flex-wrap gap-3">
+    <section aria-label="Filter by teammate" className="flex flex-wrap gap-3">
       {TEAM.map((name) => {
         const open = tasks.filter((t) => t.assignee === name && t.status !== 'done').length;
+        const pressed = active === name;
         return (
-          <span
+          <button
             key={name}
-            className="inline-flex items-center gap-3 rounded-full bg-card py-2 pl-2 pr-5 text-[18px] text-ink"
+            type="button"
+            aria-pressed={pressed}
+            onClick={() => onToggle(name)}
+            className={`inline-flex items-center gap-3 rounded-full py-2 pl-2 pr-5 text-[18px] transition-colors duration-state ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink motion-reduce:transition-none ${
+              pressed ? 'bg-brand text-on-brand' : 'bg-card text-ink hover:bg-column'
+            }`}
           >
-            <Avatar name={name} />
+            <Avatar name={name} ringed={pressed} />
             <span className="font-semibold">
               {name}
               {isAI(name) && <span className="sr-only"> (AI teammate)</span>}
             </span>
-            <span className="tabular-nums text-ink-muted" aria-label={`${open} open tasks`}>
+            <span className={`tabular-nums ${pressed ? 'text-on-brand' : 'text-ink-muted'}`}>
               {open}
+              <span className="sr-only"> open tasks</span>
             </span>
-          </span>
+          </button>
         );
       })}
     </section>
@@ -543,14 +584,17 @@ function relativeTime(iso) {
   return `Last updated ${Math.floor(h / 24)} d ago`;
 }
 
-function ContextIndicator() {
+function ContextIndicator({ compact = false }) {
   return (
-    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-muted">
+    <span
+      title="Has prompt context"
+      className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-muted"
+    >
       <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
         <path d="M14 3v6h6M8 13h8M8 17h5" />
       </svg>
-      Context
+      {compact ? <span className="sr-only">Has prompt context</span> : 'Context'}
     </span>
   );
 }
@@ -699,10 +743,7 @@ function TaskCard({ task, onOpen, onHandOff, onCopy }) {
         className="block w-full cursor-grab rounded-card px-5 pb-3 pt-6 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         <span className="mb-4 flex h-7 items-center justify-between gap-2">
-          <span className="flex items-center gap-2">
-            <TypeTag type={task.type} muted={isDone} />
-            {hasContext(task) && <ContextIndicator />}
-          </span>
+          <TypeTag type={task.type} muted={isDone} />
           <DueBadge task={task} />
         </span>
         <span
@@ -719,6 +760,11 @@ function TaskCard({ task, onOpen, onHandOff, onCopy }) {
             name={task.assignee}
             className={`truncate font-semibold ${isDone ? 'text-ink-muted' : 'text-ink'}`}
           />
+          {hasContext(task) && (
+            <span className="ml-auto shrink-0">
+              <ContextIndicator compact />
+            </span>
+          )}
         </span>
       </button>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-2 px-5 pb-6 pt-1">
@@ -1304,16 +1350,295 @@ function StatTile({ title, count, lines, glow, tone = 'ink' }) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// M13 pitch-ready: demo dataset
+// ---------------------------------------------------------------------------
+
+/** Replace with the real Vercel URL after deploying (PRD §11). Best guess for now. */
+const DEMO_VERCEL_URL = 'https://vibecoding-project-tracker.vercel.app';
+const DEMO_REPO_URL = 'https://github.com/celinehuber/vibecoding-project-tracker';
+
+/** ISO timestamp `h` hours ago. */
+function hoursAgo(h) {
+  return new Date(Date.now() - h * 3600000).toISOString();
+}
+
+/** 14 tasks about building this tracker (5 in progress, 3 in every other column). Default seed and "Load demo data"; built when needed so dates stay relative to today. */
+function buildDemoTasks() {
+  const t = (fields) => ({
+    description: '',
+    context: '',
+    contextTool: null,
+    contextUpdatedAt: null,
+    createdDate: isoDate(-4),
+    ...fields,
+  });
+  return [
+    // To Do
+    t({
+      id: 'demo-pitch-script',
+      title: 'Pitch script',
+      description: 'Three-minute pitch: problem, live demo of Copy context, what I learned working with AI teammates.',
+      type: 'feature',
+      status: 'todo',
+      assignee: TEAM[0],
+      dueDate: isoDate(3),
+    }),
+    t({
+      id: 'demo-onboarding-empty-state',
+      title: 'Empty-board onboarding',
+      description: 'When the board is empty, show a short hint that explains Add task and Copy context.',
+      type: 'feature',
+      status: 'todo',
+      assignee: TEAM[1],
+      dueDate: isoDate(5),
+    }),
+    t({
+      id: 'demo-fix-legend-mobile',
+      title: 'Fix: legend wraps badly on mobile',
+      description: 'Below 400px the legend dots and labels break onto separate lines.',
+      type: 'bug',
+      status: 'todo',
+      assignee: TEAM[3],
+      dueDate: isoDate(7),
+    }),
+
+    // In Progress
+    t({
+      id: 'demo-copy-context',
+      title: 'Copy context button',
+      description: 'One click turns a task and its prompt context into a Markdown briefing for any AI chat.',
+      type: 'feature',
+      status: 'in-progress',
+      assignee: TEAM[1],
+      dueDate: isoDate(0),
+      contextTool: 'Claude',
+      contextUpdatedAt: hoursAgo(2),
+      context: `## Background
+Vibe Tracker stores the prompt context for every task. The hero moment of the demo is copying a task straight into an AI chat so the next teammate (human or AI) can continue without re-explaining anything.
+- React + Vite + Tailwind, single file \`src/App.jsx\`, state in localStorage.
+- Locked Task model: title, description, type, status, assignee, dueDate, context, contextTool, contextUpdatedAt.
+
+## Constraints
+- Use \`navigator.clipboard.writeText\`, never \`alert()\` or \`window.confirm\`.
+- Output format is fixed: \`# Continue this vibecoding task: {title}\`, a meta line (Type · Stage · Owner · Due), "What this task is", "Prompt context", "What I need from you".
+- Headings inside the context move down one level in the copy only; the stored context stays untouched.
+- The modal copy must include unsaved edits.
+- Success toast "Copied to clipboard"; failure toast "Couldn't copy. Select the text and copy it manually."
+
+## Tried so far
+- First version put the template headings at the same level as "## Prompt context", so they read as siblings in the paste. Fixed with \`demoteHeadings()\`.
+- The toast was hidden behind the modal backdrop. Moved the toast container above the modal (z-[60]).
+- Clipboard is blocked on plain http outside localhost; the catch branch shows the failure toast.
+
+## Pick up
+- Test the paste in Claude, ChatGPT and Cursor and check the Markdown renders cleanly.
+- Decide whether "Due: none" should be dropped entirely when there is no due date.
+- Rehearse the live demo: open this card, press Copy context, paste into Claude.
+`,
+    }),
+    t({
+      id: 'demo-drag-drop',
+      title: 'Drag and drop',
+      description:
+        'Move cards between columns with native HTML5 drag and drop, no new dependencies. Columns highlight with a dashed outline while a card hovers over them, the dragged card fades to half opacity, and a toast confirms the new stage. A plain click must still open the modal, Hand off and Copy context keep working, and the status dropdown in the modal stays as the keyboard alternative for anyone who cannot drag.',
+      type: 'feature',
+      status: 'in-progress',
+      assignee: TEAM[2],
+      dueDate: isoDate(-1),
+      contextTool: 'Codex',
+      contextUpdatedAt: hoursAgo(5),
+      context: `## Background
+Changing status only through the modal dropdown is slow during a live demo. Columns should accept dropped cards.
+
+## Constraints
+- Native HTML5 drag and drop only, no libraries.
+- A click without dragging must still open the modal; Hand off and Copy keep working.
+- Keyboard alternative stays: the status dropdown in the modal.
+- Dropping into the same column does nothing.
+
+## Tried so far
+- Custom MIME type \`application/x-vibetracker-task\` so random drags (text, files) don't highlight columns.
+- \`dragleave\` fired when moving over child elements; fixed by checking \`relatedTarget\` against the column.
+
+## Pick up
+- Test a real mouse drag in Safari and Firefox.
+- Consider a drop indicator between cards for ordering (out of scope for the hackathon).
+`,
+    }),
+    t({
+      id: 'demo-toast-polish',
+      title: 'Toast notifications',
+      description: 'One shared toast for hand-off, copy and move, bottom center, gone after 2.5 seconds.',
+      type: 'feature',
+      status: 'in-progress',
+      assignee: TEAM[0],
+      dueDate: isoDate(3),
+    }),
+    t({
+      id: 'demo-fix-handoff-menu',
+      title: 'Fix: hand-off menu clipped',
+      description: 'On the last card in a column the hand-off menu is cut off by the column edge.',
+      type: 'bug',
+      status: 'in-progress',
+      assignee: TEAM[1],
+      dueDate: isoDate(5),
+    }),
+    t({
+      id: 'demo-fix-done-contrast',
+      title: 'Fix: done card contrast',
+      description: 'Muted text and the grey Copy pill on done cards must stay at 4.5:1 or better.',
+      type: 'bug',
+      status: 'in-progress',
+      assignee: TEAM[3],
+      dueDate: isoDate(0),
+      contextTool: 'Other',
+      contextUpdatedAt: hoursAgo(3),
+      context: `## Background
+Done cards are visually pushed back, but an earlier version used opacity on text, which dropped contrast below WCAG AA.
+
+## Constraints
+- Never use opacity on text.
+- Done avatar and Copy pill: solid #5F5E5A with white text (6.5:1).
+- Title and meta in ink-muted #3D3C40 on #F7F7F5 (10.2:1).
+
+## Tried so far
+- Checked every pair with a contrast calculator and documented them in DESIGN.md.
+
+## Pick up
+- Re-check the muted type tag on the done card background.
+`,
+    }),
+
+    // Review
+    t({
+      id: 'demo-deliverables-board',
+      title: 'Deliverables board',
+      description: 'Four pinned links (Presentation, Demo, Report, Documentation) above the board.',
+      type: 'feature',
+      status: 'review',
+      assignee: TEAM[1],
+      dueDate: isoDate(-2),
+      contextTool: 'Cursor',
+      contextUpdatedAt: hoursAgo(6),
+      context: `## Background
+The final project has four deliverables. Their links should live next to the work, not in a separate doc.
+
+## Constraints
+- Locked Anchor model: { id, label, url }.
+- Save on blur and Enter; prepend https:// when missing; empty clears the link.
+- Invalid input shows "Enter a valid link" inline and is not saved.
+
+## Tried so far
+- Links typed without blur/Enter were lost on reload. Now valid input saves while typing.
+
+## Pick up
+- Paste the real Vercel URL into Demo after deploying.
+`,
+    }),
+    t({
+      id: 'demo-redesign-warm',
+      title: 'Redesign: warm cards',
+      description: 'Warm canvas, soft corner gradients for due states, no hairlines, inverted bug tag.',
+      type: 'feature',
+      status: 'review',
+      assignee: TEAM[3],
+      dueDate: isoDate(4),
+    }),
+    t({
+      id: 'demo-fix-modal-esc',
+      title: 'Fix: modal ignores Esc',
+      description: 'Esc should close the modal and return focus to the card or button that opened it.',
+      type: 'bug',
+      status: 'review',
+      assignee: TEAM[2],
+      dueDate: isoDate(6),
+    }),
+
+    // Done
+    t({
+      id: 'demo-kanban-board',
+      title: 'Kanban board',
+      description: 'Four columns from STAGES with seed tasks, persisted in localStorage.',
+      type: 'feature',
+      status: 'done',
+      assignee: TEAM[1],
+      dueDate: isoDate(-3),
+    }),
+    t({
+      id: 'demo-add-edit-modal',
+      title: 'Add/edit modal',
+      description: 'Accessible modal to add, edit and delete tasks with inline validation.',
+      type: 'feature',
+      status: 'done',
+      assignee: TEAM[0],
+      dueDate: isoDate(-2),
+    }),
+    t({
+      id: 'demo-due-date-tinting',
+      title: 'Due-date tinting',
+      description: 'Cards show calm, due today, overdue and done states, always with a text label.',
+      type: 'feature',
+      status: 'done',
+      assignee: TEAM[2],
+      dueDate: isoDate(-1),
+    }),
+  ];
+}
+
+const DEMO_ANCHOR_URLS = { demo: DEMO_VERCEL_URL, documentation: DEMO_REPO_URL };
+const DEMO_ANCHORS = DEFAULT_ANCHORS.map((a) => ({ ...a, url: DEMO_ANCHOR_URLS[a.id] ?? null }));
+
+/** Small in-app confirmation dialog (never window.confirm). */
+function ConfirmDialog({ message, confirmLabel, onConfirm, onCancel }) {
+  const cancelRef = useRef(null);
+  useEffect(() => {
+    cancelRef.current?.focus();
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCancel();
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div aria-hidden="true" onClick={onCancel} className="absolute inset-0 bg-ink/40" />
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-text"
+        className="relative w-full max-w-sm rounded-tile bg-card p-6 text-ink"
+      >
+        <p id="confirm-dialog-text" className="text-[16px] leading-6">
+          {message}
+        </p>
+        <div className="mt-6 flex justify-end gap-2">
+          <button ref={cancelRef} type="button" className={secondaryBtn} onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="button" className={primaryBtn} onClick={onConfirm}>
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
-  // SEED_TASKS are only used when localStorage has no 'vibetracker.tasks' yet.
-  const [tasks, setTasks] = useLocalStorage('vibetracker.tasks', SEED_TASKS);
+  // Demo data is the default seed: only used when localStorage has no 'vibetracker.tasks' yet.
+  // "Load demo data" in the footer resets to the same data.
+  const [tasks, setTasks] = useLocalStorage('vibetracker.tasks', buildDemoTasks);
 
   // M5 crud-modal: null = closed, { task: null } = add, { task } = edit.
   const [editing, setEditing] = useState(null);
   const openerRef = useRef(null);
 
   // M11 project-deliverables: four pinned deliverable links.
-  const [anchors, setAnchors] = useLocalStorage('vibetracker.anchors', DEFAULT_ANCHORS);
+  const [anchors, setAnchors] = useLocalStorage('vibetracker.anchors', DEMO_ANCHORS);
 
   function updateAnchor(id, url) {
     setAnchors((prev) => prev.map((a) => (a.id === id ? { ...a, url } : a)));
@@ -1410,6 +1735,23 @@ export default function App() {
     setToast({ id: Date.now(), message: `Handed off to ${name}` });
   }
 
+  // Filter by teammate (driver strip pills). null = show everyone.
+  const [ownerFilter, setOwnerFilter] = useState(null);
+  const visibleTasks = ownerFilter ? tasks.filter((t) => t.assignee === ownerFilter) : tasks;
+
+  // M13 pitch-ready: replace everything with the demo dataset (after confirmation).
+  const [confirmDemo, setConfirmDemo] = useState(false);
+  function closeDemoDialog() {
+    setConfirmDemo(false);
+    requestAnimationFrame(() => document.getElementById('load-demo-button')?.focus());
+  }
+  function loadDemoData() {
+    setTasks(buildDemoTasks());
+    setAnchors(DEMO_ANCHORS);
+    closeDemoDialog();
+    setToast({ id: Date.now(), message: 'Demo data loaded' });
+  }
+
   function deleteTask(id) {
     setTasks((prev) => prev.filter((t) => t.id !== id));
     setEditing(null);
@@ -1462,7 +1804,11 @@ export default function App() {
       </div>
 
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <DriverStrip tasks={tasks} />
+        <DriverStrip
+          tasks={tasks}
+          active={ownerFilter}
+          onToggle={(name) => setOwnerFilter((cur) => (cur === name ? null : name))}
+        />
         <DueLegend />
       </div>
 
@@ -1471,7 +1817,7 @@ export default function App() {
           <Column
             key={stage.id}
             stage={stage}
-            tasks={tasks.filter((t) => t.status === stage.id)}
+            tasks={visibleTasks.filter((t) => t.status === stage.id)}
             onOpenTask={openModal}
             onHandOff={handOff}
             onCopy={copyTask}
@@ -1480,6 +1826,26 @@ export default function App() {
           />
         ))}
       </main>
+
+      <footer className="mt-12 flex justify-center">
+        <button
+          id="load-demo-button"
+          type="button"
+          onClick={() => setConfirmDemo(true)}
+          className="rounded-full px-3 py-2 text-[14px] font-semibold text-ink-muted underline-offset-4 hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          Load demo data
+        </button>
+      </footer>
+
+      {confirmDemo && (
+        <ConfirmDialog
+          message="Replace all tasks and deliverables with demo data?"
+          confirmLabel="Load demo data"
+          onConfirm={loadDemoData}
+          onCancel={closeDemoDialog}
+        />
+      )}
 
       <p id="card-dnd-hint" className="sr-only">
         Drag to another column or open to change status.

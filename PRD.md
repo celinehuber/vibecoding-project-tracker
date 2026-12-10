@@ -95,10 +95,10 @@ You build this tracker on your own, but you don't vibecode alone: the AI tools y
 
 | Slot | Name | Role |
 |---|---|---|
-| You | `<TODO your name>` | GitHub handle: `<TODO>` |
-| AI teammate 1 | `<TODO e.g. Claude>` | `<TODO what you hand it, e.g. "scaffolding and refactors">` |
-| AI teammate 2 | `<TODO e.g. Cursor>` | `<TODO>` |
-| AI teammate 3 (optional) | `<TODO>` | `<TODO>` |
+| You | Cia | GitHub handle: celinehuber |
+| AI teammate 1 | Claude Code | Builder: scaffolding, components, refactors and bug fixes in the repo |
+| AI teammate 2 | Codex | Planner and reviewer: milestone prompts, PRD and design review, debugging analysis |
+| AI teammate 3 (optional) | Google Stich | Design System |
 
 These names become the **only** allowed values for `Task.assignee`. No auth, just a dropdown. Copy the same names into the `TEAM` constant in `src/App.jsx`.
 
@@ -111,14 +111,14 @@ You own every milestone. Work through them in this order. The last column is opt
 | # | Tag | Title | Lead AI teammate (optional) |
 |---|---|---|---|
 | 3 | `design-done` | Design system + voice (DESIGN.md) | none: design taste is yours |
-| 4 | `data-model` | Task model + board view | `<TODO>` |
-| 5 | `crud-modal` | Add / edit / delete modal | `<TODO>` |
-| 6 | `tag-style` | Feature / bug colors | `<TODO>` |
-| 7 | `task-owner` | Owner indicator + handoff (you or an AI teammate) | `<TODO>` |
-| 8 | `due-tint` | Due-date color tinting | `<TODO>` |
-| 9 | `context` | Context field on the task modal | `<TODO>` |
-| 10 | `copy-prompt` | "Copy as Prompt Context" button | `<TODO>` |
-| 11 | `project-deliverables` | Deliverable Anchor Board | `<TODO>` |
+| 4 | `data-model` | Task model + board view | Claude Code |
+| 5 | `crud-modal` | Add / edit / delete modal | Claude Code |
+| 6 | `tag-style` | Feature / bug colors | Claude Code |
+| 7 | `task-owner` | Owner indicator + handoff (you or an AI teammate) | Claude Code |
+| 8 | `due-tint` | Due-date color tinting | Claude Code |
+| 9 | `context` | Context field on the task modal | Claude Code |
+| 10 | `copy-prompt` | "Copy as Prompt Context" button | Claude Code |
+| 11 | `project-deliverables` | Deliverable Anchor Board | Claude Code |
 | 12 | `secret-sauce` | The one thing that makes it yours | none: the idea is yours |
 | 13 | `pitch-ready` | Demo + pitch rehearsal | none: your own voice |
 
@@ -143,9 +143,9 @@ Keep the Context field of each real task up to date as you work. By the end of t
 
 Fill in:
 
-- **Tracker name:** `<TODO>`
-- **Tagline (one sentence):** `<TODO>`
-- **Tracker URL after deploy:** `<TODO>` (Vercel will give it to you)
+- **Tracker name:** Vibe Tracker
+- **Tagline (one sentence):** Every task remembers the prompt that built it.
+- **Tracker URL after deploy:** pending (Vercel will give it to you)
 
 ## 12. Out of scope (do not build)
 

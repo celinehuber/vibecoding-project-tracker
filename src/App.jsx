@@ -170,10 +170,10 @@ const tagBase =
   'inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[10px] font-bold uppercase leading-[14px] tracking-[0.5px]';
 
 /** Small uppercase type tag (FEATURE / BUG). Reused on cards and in the modal. */
-function TypeTag({ type }) {
+function TypeTag({ type, muted = false }) {
   const style = TYPE_STYLES[type] ?? TYPE_STYLES.feature;
   return (
-    <span className={`${tagBase} ${style.tag}`}>
+    <span className={`${tagBase} ${muted ? 'bg-due-neutral text-ink-muted ring-1 ring-inset ring-line' : style.tag}`}>
       {style.icon}
       {style.label}
     </span>
@@ -231,7 +231,7 @@ function isAI(name) {
 /** Fixed, distinct avatar style per TEAM member (existing tokens only). */
 const AVATAR_STYLES = [
   'bg-brand text-on-brand', // TEAM[0] — you
-  'bg-feature-tint text-accent', // TEAM[1] — AI teammate 1
+  'bg-avatar-ai text-avatar-ai-text', // TEAM[1] — AI teammate 1
   'bg-card text-ink ring-1 ring-inset ring-ink', // TEAM[2] — AI teammate 2
   'bg-column text-ink-muted ring-1 ring-inset ring-line', // TEAM[3] — optional
 ];
@@ -404,9 +404,75 @@ function DriverStrip({ tasks }) {
   );
 }
 
-function TaskCard({ task, onOpen, onHandOff }) {
+// ---------------------------------------------------------------------------
+// M8 due-tint
+// ---------------------------------------------------------------------------
+
+/**
+ * Due state, computed on every render from status + dueDate (no stored field).
+ * A dueDate is a date only and counts as due at the end of that day (local time).
+ * @returns {'neutral'|'alarm'|'warning'|'calm'|null}
+ */
+function getDueState(task) {
+  if (task.status === 'done') return 'neutral';
+  if (!task.dueDate) return null;
+  const today = isoDate(0);
+  if (task.dueDate < today) return 'alarm';
+  if (task.dueDate === today) return 'warning';
+  return 'calm';
+}
+
+/** Card surface per due state. */
+const DUE_CARD_STYLES = {
+  // Due state is the only color on the board: very soft tint + border + badge.
+  neutral: 'bg-due-neutral border-line hover:border-ink-muted/40',
+  alarm: 'bg-due-alarm-tint border-due-alarm-border',
+  warning: 'bg-due-warning-tint border-due-warning-border',
+  calm: 'bg-card border-line hover:border-ink-muted/40',
+};
+const DEFAULT_CARD_STYLE = 'bg-card border-line hover:border-ink-muted/40';
+
+const badgeBase =
+  'inline-flex shrink-0 items-center gap-1.5 rounded-full py-0.5 text-[11px] font-semibold leading-4 tabular-nums';
+
+/** Due badge with a text label for every state (never color alone). */
+function DueBadge({ task }) {
+  const state = getDueState(task);
+  if (!state) return null;
+  if (state === 'neutral') {
+    return <span className={`${badgeBase} text-ink-muted`}>✓ Done</span>;
+  }
+  if (state === 'alarm') {
+    return (
+      <span className={`${badgeBase} bg-due-alarm px-2 text-white`}>
+        Overdue
+        <span className="sr-only"> (due {formatShortDate(task.dueDate)})</span>
+      </span>
+    );
+  }
+  if (state === 'warning') {
+    return (
+      <span className={`${badgeBase} bg-card px-2 text-ink ring-1 ring-inset ring-line`}>
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-due-warning" />
+        Due today
+      </span>
+    );
+  }
   return (
-    <article className="group relative rounded border border-line bg-card transition-colors duration-state ease-out hover:border-ink-muted/40 motion-reduce:transition-none">
+    <time dateTime={task.dueDate} className={`${badgeBase} font-normal text-ink-muted`}>
+      {formatShortDate(task.dueDate)}
+    </time>
+  );
+}
+
+function TaskCard({ task, onOpen, onHandOff }) {
+  const isDone = task.status === 'done';
+  return (
+    <article
+      className={`group relative rounded border transition-colors duration-state ease-out motion-reduce:transition-none ${
+        DUE_CARD_STYLES[getDueState(task)] ?? DEFAULT_CARD_STYLE
+      }`}
+    >
       <button
         type="button"
         onClick={(e) => onOpen(task, e.currentTarget)}
@@ -415,9 +481,13 @@ function TaskCard({ task, onOpen, onHandOff }) {
         className="block w-full rounded p-3 pb-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
         <span className="mb-1.5 block">
-          <TypeTag type={task.type} />
+          <TypeTag type={task.type} muted={isDone} />
         </span>
-        <span className="block font-heading text-[15px] font-semibold leading-5 tracking-[-0.1px] text-ink">
+        <span
+          className={`block font-heading text-[15px] font-semibold leading-5 tracking-[-0.1px] ${
+            isDone ? 'text-ink-muted' : 'text-ink'
+          }`}
+        >
           {task.title}
         </span>
         {task.description && (
@@ -428,14 +498,12 @@ function TaskCard({ task, onOpen, onHandOff }) {
         <span className="mt-3 flex items-center justify-between gap-2 text-xs text-ink-muted">
           <span className="flex min-w-0 items-center gap-1.5">
             <Avatar name={task.assignee} />
-            <span className="truncate font-semibold text-ink">{task.assignee}</span>
+            <span className={`truncate font-semibold ${isDone ? 'text-ink-muted' : 'text-ink'}`}>
+              {task.assignee}
+            </span>
             {isAI(task.assignee) && <AiLabel />}
           </span>
-          {task.dueDate && (
-            <time dateTime={task.dueDate} className="shrink-0 tabular-nums">
-              {formatShortDate(task.dueDate)}
-            </time>
-          )}
+          <DueBadge task={task} />
         </span>
       </button>
       <div className="flex justify-start px-3 pb-3">
@@ -722,6 +790,9 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
                   onChange={update('dueDate')}
                   className={`${fieldClass} tabular-nums`}
                 />
+                <div className="mt-1.5 min-h-[20px]">
+                  <DueBadge task={{ status: draft.status, dueDate: draft.dueDate || null }} />
+                </div>
               </div>
             </div>
 

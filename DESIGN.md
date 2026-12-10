@@ -12,6 +12,8 @@
 
 A crisp, calm operations workspace: warm off-white canvas, white cards with hairline borders and ink actions, where color is used only to signal meaning.
 
+**Principle: color only where action is needed.** Type tags are colorless (feature and bug differ by inversion). Color on the board is reserved for due-date states only: a card that needs attention gets a very soft tint, a matching border and a badge (due today / overdue). Primary actions are ink.
+
 References:
 
 - Cadence — Kanban Operations Design System (Google Stitch export): minimalism + modern productivity, tonal surface layering instead of shadows.
@@ -39,28 +41,32 @@ All tokens live in `theme.extend.colors` in `tailwind.config.js` under exactly t
 | `line` | `#E2E2E2` | 1px hairline borders and dividers |
 | `ink` | `#1A1C1C` | Body text, headings |
 | `ink-muted` | `#47464B` | Captions, dates, counts, secondary labels |
+| `avatar-ai` | `#EDE9FE` | Background of the AI teammate 1 avatar |
+| `avatar-ai-text` | `#5B21B6` | Initials on `avatar-ai` |
 
 ### Task type (M6 `tag-style`)
 
-Shown as a small uppercase tag (text color on tint background), never as a colored side stripe.
+Shown as a small uppercase tag (10px bold, `rounded-sm`, ✦ / flag icon), never as a colored side stripe. **Type tags are colorless:** feature and bug differ by inversion, not by color. On done cards both tags turn muted (`due-neutral` bg, `ink-muted` text).
 
 | Token | Hex | When used |
 |---|---|---|
-| `feature` | `#5B21B6` | Tag text / icon for cards of type `feature` |
-| `feature-tint` | `#EDE9FE` | Tag background for `feature` |
-| `bug` | `#1A1C1C` | Tag text / icon for cards of type `bug` (ink) |
-| `bug-tint` | `#E5D900` | Tag background for `bug` (solid citron yellow — yellow only ever means "bug") |
+| `feature` | `#1A1C1C` | Tag text / icon for `feature` (ink) |
+| `feature-tint` | `#EEEEED` | Tag background for `feature` (light gray) |
+| `bug` | `#FFFFFF` | Tag text / icon for `bug` (white) |
+| `bug-tint` | `#1A1C1C` | Tag background for `bug` (ink — the inverted tag) |
 
 ### Due-date states (M8 `due-tint`)
 
 | State | Tokens | Rule |
 |---|---|---|
-| Calm | `due-calm` `#15803D` / `due-calm-tint` `#DCFCE7` | Due in 24 h or more |
-| Warning | `due-warning` `#EA580C` / `due-warning-tint` `#FFEDD5` | Due in less than 24 h · label "Due soon" (or "Today") |
-| Alarm | `due-alarm` `#701A75` / `due-alarm-tint` `#FAE8FF` | Past due · label "Overdue" |
-| Neutral | `due-neutral` `#EEEEED` | Task is done (overrides the date) |
+| Calm | `due-calm-tint` `#FFFFFF` · `line` border | Due in 24 h or more (or no due date) · white card, date as plain `ink-muted` text (e.g. "Dec 13"), no colored badge |
+| Warning | `due-warning-tint` `#FFF7ED` · `due-warning-border` `#FDBA74` · dot `due-warning` `#EA580C` | Due today (< 24 h) · softly tinted card + border · badge: `due-warning` dot + "Due today" in `ink`, white bg, rounded-full |
+| Alarm | `due-alarm-tint` `#FEF2F2` · `due-alarm-border` `#FCA5A5` · badge `due-alarm` `#B91C1C` | Past due · softly tinted card + border · badge "Overdue", white text on `due-alarm`, rounded-full |
+| Neutral | `due-neutral` `#F4F4F3` · `line` border | Task is done (overrides the date) · title, meta and type tags in `ink-muted`, "✓ Done" |
 
-**Rule:** `due-warning` `#EA580C` is only used as a dot or border next to an ink text label. Behind text, use `due-warning-tint` `#FFEDD5` with `ink` text.
+**Due state is the only color on the board.** Cards get a very soft whole-card tint plus a matching border; type tags stay colorless. Text on every card stays `ink` (done cards: `ink-muted`). The card background transitions in 120ms (`duration-state`, motion-safe only).
+
+**Rule:** `due-warning` `#EA580C` is only used as a dot next to a text label, never for text or borders on its own.
 
 ### Contrast ratios (WCAG)
 
@@ -68,13 +74,17 @@ Shown as a small uppercase tag (text color on tint background), never as a color
 |---|---|
 | `ink` on `surface` | 16.2 : 1 |
 | `ink-muted` on `card` | 9.4 : 1 |
-| `feature` on `feature-tint` | 7.6 : 1 |
-| `bug` on `bug-tint` (ink on yellow) | 11.6 : 1 |
-| `due-calm` on `due-calm-tint` | 4.6 : 1 |
-| `ink` on `due-warning-tint` (`#FFEDD5`) | 14.9 : 1 |
-| white on `due-alarm` | 10.0 : 1 |
-| `ink` on `due-neutral` | 14.7 : 1 |
-| `due-warning` on white | 3.6 : 1 — dot / border only, see rule above |
+| `feature` on `feature-tint` (ink on `#EEEEED`) | 14.7 : 1 |
+| `bug` on `bug-tint` (white on `#1A1C1C`) | 17 : 1 |
+| `avatar-ai-text` on `avatar-ai` | 7.6 : 1 |
+| `ink` on `due-warning-tint` `#FFF7ED` | 16.1 : 1 |
+| `ink` on `due-alarm-tint` `#FEF2F2` | 15.6 : 1 |
+| `ink` on `due-neutral` `#F4F4F3` | 15.6 : 1 |
+| `ink-muted` on `due-neutral` (done cards) | 8.5 : 1 |
+| white on `due-alarm` | 6.5 : 1 |
+| `due-warning` on white | 3.6 : 1 — dot next to a text label only, see rule above |
+
+Ink on every due tint is above 15 : 1.
 
 ## 3. Typography
 
@@ -104,8 +114,8 @@ Sizes (from Cadence):
 ## 4. Component principles
 
 - **Columns:** `column`-colored tracks with 12px radius (`rounded-md`), 12–16px gap between columns.
-- **Cards:** White (`card`) with a 1px `line` hairline and 8px radius, no shadows. Depth comes from tonal layering only.
-- **Tags & status:** Type and status are shown with small uppercase tags (4px radius) and dots that always carry a text label — never with colored side stripes.
+- **Cards:** White (`card`) with a 1px hairline and 8px radius, no shadows. When action is needed the whole card takes a very soft due tint with a matching border (`due-warning-*` / `due-alarm-*`). Done cards sit back on `due-neutral` with muted text.
+- **Tags & status:** Type and status are shown with small uppercase tags (4px radius) and dots that always carry a text label — never with colored side stripes. Type tags are colorless (gray vs. inverted ink); color on the board is reserved for due-date states.
 - **Buttons:** Primary actions are black (`brand`) pill buttons (`rounded-full`) with white text; secondary actions are white with a `line` border.
 - **Modal:** Centered white card, 12px radius, hairline border, enters over 200ms with `cubic-bezier(0.2, 0, 0, 1)`.
 - **Motion:** Hover states transition in 120ms ease-out; modals enter in 200ms. Nothing loops or bounces. `prefers-reduced-motion` is respected (use `motion-safe:` / `motion-reduce:` variants).
@@ -124,7 +134,7 @@ Sentence case, direct and calm, no exclamation marks.
 | Toast after "Copy as Prompt Context" | Copied to clipboard |
 | Confirm-delete message | Delete this task? Its prompt context is deleted too. |
 | Handoff toast (M7 `task-owner`) | Handed off to {name} |
-| Due labels | Overdue · Due soon · Today |
+| Due labels | Overdue · Due today · ✓ Done |
 | Anchor without URL (M11) | No link yet |
 
 ## 6. Logo / wordmark

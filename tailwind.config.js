@@ -17,20 +17,27 @@ export default {
         'ink-muted': '#47464B',
 
         // Task type (M6 tag-style)
-        feature: '#5B21B6',
-        'feature-tint': '#EDE9FE',
-        bug: '#1A1C1C', // ink tag text on yellow (11.6:1)
-        'bug-tint': '#E5D900', // solid citron yellow, yellow only means "bug"
+        // Colorless: feature and bug differ by inversion, not by color.
+        feature: '#1A1C1C', // ink text, 14.7:1 on feature-tint
+        'feature-tint': '#EEEEED', // light gray
+        bug: '#FFFFFF', // white text, 17:1 on bug-tint
+        'bug-tint': '#1A1C1C', // ink = inverted
+
+        // AI teammate avatar (kept from the earlier violet look)
+        'avatar-ai': '#EDE9FE',
+        'avatar-ai-text': '#5B21B6',
 
         // Due-date states (M8 due-tint)
         // calm = due in 24 h or more, warning = < 24 h, alarm = past due, neutral = done
-        'due-calm': '#15803D',
-        'due-calm-tint': '#DCFCE7',
-        'due-warning': '#EA580C', // only as a dot or border next to an ink text label
-        'due-warning-tint': '#FFEDD5',
-        'due-alarm': '#701A75',
-        'due-alarm-tint': '#FAE8FF',
-        'due-neutral': '#EEEEED',
+        // Due state is the only color on the board: a very soft card tint + border + badge.
+        'due-calm-tint': '#FFFFFF',
+        'due-warning': '#EA580C', // only as a dot next to a text label
+        'due-warning-tint': '#FFF7ED',
+        'due-warning-border': '#FDBA74',
+        'due-alarm': '#B91C1C', // red; white text on it 6.5:1
+        'due-alarm-tint': '#FEF2F2',
+        'due-alarm-border': '#FCA5A5',
+        'due-neutral': '#F4F4F3',
       },
       fontFamily: {
         heading: ['"Hanken Grotesk"', 'ui-sans-serif', 'system-ui', 'sans-serif'],

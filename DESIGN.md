@@ -1,91 +1,106 @@
 # Vibecoding Project Tracker — Design
 
-**Status:** Filled in for M3 `design-done`. Based on the **Cadence — Kanban Operations Design System** (Google Stitch export, light mode only).
+**Status:** M12 visual redesign. Started from the **Cadence — Kanban Operations Design System** (Google Stitch export, light mode only) in M3, now restyled to a warm, soft, modern look.
 
 **Why this file exists.** This tracker is your tool. It should look like *your* tool — not a generic Kanban with default Tailwind blue.
 
-**Who owns this.** Cia. All color, font and radius tokens below are already in `tailwind.config.js`; fonts are loaded in `index.html`.
+**Who owns this.** Cia. All color, font and radius tokens below are in `tailwind.config.js`; fonts are loaded in `index.html`.
 
 ---
 
 ## 1. Mood / vibe
 
-A crisp, calm operations workspace: warm off-white canvas, white cards with hairline borders and ink actions, where color is used only to signal meaning.
+A warm, soft, modern workspace: a warm off-white canvas, white tiles and cards with generous rounding and no hairlines, black pill actions, and soft color glows that only appear where a deadline needs attention.
 
-**Principle: color only where action is needed.** Type tags are colorless (feature and bug differ by inversion). Color on the board is reserved for due-date states only: a card that needs attention gets a very soft tint, a matching border and a badge (due today / overdue). Primary actions are ink.
+**Principles**
+
+- **Depth from contrast, not lines.** No hairline borders on cards, tiles or columns. Layers read through background contrast: canvas `#F4F3EF` → columns `#E9E8E3` → white cards.
+- **Color only for due dates.** Type tags are colorless (feature and bug differ by inversion). The only color on the board is the soft corner glow + badge of a card's due state, and the matching summary tiles.
+- **Black pills for action.** Primary actions ("Add task", "Copy context") are black pills; everything else is quiet text or soft fills.
 
 References:
 
-- Cadence — Kanban Operations Design System (Google Stitch export): minimalism + modern productivity, tonal surface layering instead of shadows.
-- Operational Kanban boards with tabular metrics, micro-uppercase category tags and small semantic status dots.
-- Warm stone neutrals (`#F9F9F8` canvas, `#F4F4F3` column tracks, `#FFFFFF` cards) with near-black ink for primary actions.
+- The reference screenshot for the M12 redesign (warm canvas, corner gradients, lime AI avatars).
+- Cadence (Google Stitch export) for type scale discipline and tabular numbers.
 
 Anti-references — what we are explicitly **not** trying to look like:
 
-- Default Tailwind blue, loud pastel card fills, heavy drop shadows, blur/glassmorphism, thick colored `border-l-4` side stripes, and red/blue/brown status colors.
+- Default Tailwind blue, hairline-boxed enterprise boards, heavy drop shadows, glassmorphism, colored `border-l-4` side stripes, and full-bleed saturated card fills.
 
 ## 2. Color palette
 
-All tokens live in `theme.extend.colors` in `tailwind.config.js` under exactly these names (e.g. `bg-surface`, `text-ink-muted`, `bg-feature-tint`, `bg-due-alarm`).
+All tokens live in `theme.extend.colors` in `tailwind.config.js`.
 
 ### Brand & surfaces
 
 | Token | Hex | Where it shows up |
 |---|---|---|
-| `brand` | `#000000` | Primary actions ("Add task" pill), active pills, focus rings |
-| `on-brand` | `#FFFFFF` | Text and icons on `brand` |
-| `accent` | `#5B21B6` | Links, active/selected highlights, assignee highlight |
-| `surface` | `#F9F9F8` | Page background (Level 0 canvas) |
-| `column` | `#F4F4F3` | Kanban column tracks, anchor strip (Level 1) |
-| `card` | `#FFFFFF` | Task cards, anchor cards, modal, top bar (Level 2) |
-| `line` | `#E2E2E2` | 1px hairline borders and dividers |
-| `ink` | `#1A1C1C` | Body text, headings |
-| `ink-muted` | `#47464B` | Captions, dates, counts, secondary labels |
-| `avatar-ai` | `#EDE9FE` | Background of the AI teammate 1 avatar |
-| `avatar-ai-text` | `#5B21B6` | Initials on `avatar-ai` |
-| `due-calm` | `#15803D` | "Linked" dot on deliverable anchors (M11), always next to the text "Linked" |
+| `surface` | `#F4F3EF` | Page canvas; fill of borderless inputs |
+| `column` | `#E9E8E3` | Kanban column tracks |
+| `card` | `#FFFFFF` | Cards, summary tiles, deliverables tile, modal, driver pills |
+| `line` | `#E5E4DF` | Feature-tag ring, empty progress segments (never a card border) |
+| `brand` | `#1A1C1C` | Black pills: "Add task", "Copy context", toast |
+| `on-brand` | `#FFFFFF` | Text on `brand` |
+| `ink` | `#1A1C1C` | Titles and body text |
+| `ink-muted` | `#3D3C40` | Descriptions, captions, counts (darkened so it stays ≥ 4.5:1 on the glows) |
+| `done-action` | `#5F5E5A` | Copy pill and avatar on done cards |
+| `avatar-ai` / `avatar-ai-text` | `#D9D400` / `#1A1C1C` | AI teammate avatars (lime, ink initials). You: `brand` with white initials |
 
 ### Task type (M6 `tag-style`)
 
-Shown as a small uppercase tag (10px bold, `rounded-sm`, ✦ / flag icon), never as a colored side stripe. **Type tags are colorless:** feature and bug differ by inversion, not by color. On done cards both tags turn muted (`due-neutral` bg, `ink-muted` text).
+Uppercase 13px semibold pill, top-left on the card. **Colorless — feature and bug differ by inversion.** On done cards both tags turn muted (transparent, `ink-muted` text, `line` ring).
 
 | Token | Hex | When used |
 |---|---|---|
-| `feature` | `#1A1C1C` | Tag text / icon for `feature` (ink) |
-| `feature-tint` | `#EEEEED` | Tag background for `feature` (light gray) |
-| `bug` | `#FFFFFF` | Tag text / icon for `bug` (white) |
-| `bug-tint` | `#1A1C1C` | Tag background for `bug` (ink — the inverted tag) |
+| `feature` / `feature-tint` | `#1A1C1C` on `#FFFFFF` + `line` ring | FEATURE |
+| `bug` / `bug-tint` | `#FFFFFF` on `#1A1C1C` | BUG (inverted) |
 
 ### Due-date states (M8 `due-tint`)
 
-| State | Tokens | Rule |
+Shown as a **soft radial glow from the card's top-right corner over white** (`radial-gradient(circle at 100% 0%, COLOR 0%, transparent 60%)`, so the left and bottom half of each card stays white) plus a pill badge top-right. Every state has a text label.
+
+| State | Rule | Glow | Badge |
+|---|---|---|---|
+| Calm | Due later than today | `due-calm-glow` `#CFE6DB` | "in {n} days" · `due-calm` `#0F5132` on `due-calm-tint` `#D9EDE3` |
+| Warning | Due today (< 24 h) | `due-warning-glow` `#FFD27A` | "Due in {h} h" (hours to end of the due day) · `ink` on `due-warning` `#FBBF24` |
+| Alarm | Past due | `due-alarm-glow-2` `#F78FB3` | "Overdue · {n} days" · `due-alarm` `#9F1239` on `due-alarm-tint` `#FBCFE0` |
+| Neutral | Task is done (overrides the date) | none · card `due-neutral` `#F7F7F5` | "✓ Done" in `ink-muted`; title, text, tag and avatar muted |
+| No due date | — | none, plain white | no badge |
+
+The glow hex values are mirrored in `GLOWS` in `src/App.jsx` (inline style, because Tailwind can't build a multi-stop radial gradient from tokens). Keep both in sync.
+
+### Summary tiles (M12)
+
+| Tile | Content | Glow |
 |---|---|---|
-| Calm | `due-calm-tint` `#FFFFFF` · `line` border | Due in 24 h or more (or no due date) · white card, date as plain `ink-muted` text (e.g. "Dec 13"), no colored badge |
-| Warning | `due-warning-tint` `#FFF7ED` · `due-warning-border` `#FDBA74` · dot `due-warning` `#EA580C` | Due today (< 24 h) · softly tinted card + border · badge: `due-warning` dot + "Due today" in `ink`, white bg, rounded-full |
-| Alarm | `due-alarm-tint` `#FEF2F2` · `due-alarm-border` `#FCA5A5` · badge `due-alarm` `#B91C1C` | Past due · softly tinted card + border · badge "Overdue", white text on `due-alarm`, rounded-full |
-| Neutral | `due-neutral` `#F4F4F3` · `line` border | Task is done (overrides the date) · title, meta and type tags in `ink-muted`, "✓ Done" |
+| Needs attention | open overdue + due-today count, "{n} overdue / {n} due today" | `attention-glow` `#FF8A65` → `#F78FB3` |
+| On track | open tasks due in more than 2 days, text in `due-calm` `#0F5132` | `ontrack-glow` `#A8D5C2` |
 
-**Due state is the only color on the board.** Cards get a very soft whole-card tint plus a matching border; type tags stay colorless. Text on every card stays `ink` (done cards: `ink-muted`). The card background transitions in 120ms (`duration-state`, motion-safe only).
+### Legend
 
-**Rule:** `due-warning` `#EA580C` is only used as a dot next to a text label, never for text or borders on its own.
+Next to the driver strip: 16px round dots with a soft radial gradient, each with a text label: "> 2 days" `#CFE6DB`→`#A8D5C2`, "< 24 h" `#FFE08A`→`#FBBF24`, "Overdue" `#F78FB3`→`#FF6B6B`, "Done" white with a 1px `legend-done` `#D6D5D0` border.
 
 ### Contrast ratios (WCAG)
 
+All text is at least 4.5 : 1.
+
 | Pair | Ratio |
 |---|---|
-| `ink` on `surface` | 16.2 : 1 |
-| `ink-muted` on `card` | 9.4 : 1 |
-| `feature` on `feature-tint` (ink on `#EEEEED`) | 14.7 : 1 |
-| `bug` on `bug-tint` (white on `#1A1C1C`) | 17 : 1 |
-| `avatar-ai-text` on `avatar-ai` | 7.6 : 1 |
-| `ink` on `due-warning-tint` `#FFF7ED` | 16.1 : 1 |
-| `ink` on `due-alarm-tint` `#FEF2F2` | 15.6 : 1 |
-| `ink` on `due-neutral` `#F4F4F3` | 15.6 : 1 |
-| `ink-muted` on `due-neutral` (done cards) | 8.5 : 1 |
-| white on `due-alarm` | 6.5 : 1 |
-| `due-warning` on white | 3.6 : 1 — dot next to a text label only, see rule above |
-
-Ink on every due tint is above 15 : 1.
+| `ink` on `surface` | 15.4 : 1 |
+| `ink-muted` on `surface` | 9.9 : 1 |
+| `ink-muted` on `column` | 8.9 : 1 |
+| `ink-muted` on `due-neutral` (done cards) | 10.2 : 1 |
+| `ink-muted` on `#F78FB3` (overdue glow where descriptions sit) | 5.0 : 1 |
+| `ink-muted` on `due-warning-glow` | 7.7 : 1 |
+| `due-calm` on `due-calm-tint` | 7.7 : 1 |
+| `ink` on `due-warning` | 10.3 : 1 |
+| `due-alarm` on `due-alarm-tint` | 5.8 : 1 |
+| `due-calm` on `ontrack-glow` | 5.8 : 1 |
+| `feature` on white | 17.1 : 1 |
+| `bug` on `bug-tint` (white on ink) | 17.1 : 1 |
+| `avatar-ai-text` on `avatar-ai` | 10.9 : 1 |
+| white on `done-action` | 6.5 : 1 |
+| `due-alarm` on white (inline errors) | 8.0 : 1 |
 
 ## 3. Typography
 
@@ -93,35 +108,41 @@ Fonts load via a Google Fonts `<link>` in `index.html` and map to Tailwind `font
 
 | Role | Font | Tailwind | Why |
 |---|---|---|---|
-| Heading | Hanken Grotesk 600 / 700 | `font-heading` | Crisp, tightly tracked grotesk that keeps titles and column headers compact and confident. |
-| Body | Mulish 400 / 600 | `font-sans` (default) | Highly legible at small sizes for task summaries, labels and form controls. |
-| Monospace (prompt context, timestamps, IDs) | Source Code Pro 500 | `font-mono` | Clear, structured look for prompt context, task IDs and timestamps. |
+| Heading | Hanken Grotesk 600 / 700 | `font-heading` | Tight, confident grotesk for the big title, tiles, column headers and card titles. |
+| Body | Mulish 400 / 600 | `font-sans` (default) | Soft, legible body copy and controls. |
+| Monospace (prompt context, timestamps, IDs) | Source Code Pro 500 | `font-mono` | Structured look for the Markdown context field. |
 
-Numbers and dates always use `tabular-nums` (column counts, due dates, timestamps) so they align vertically.
+Numbers and dates always use `tabular-nums` (counts, badges, the big tile numbers).
 
-Sizes (from Cadence):
+Sizes:
 
-- Page title: 24 px / 600, Hanken Grotesk, −0.4px tracking
-- Section / column header: 15 px / 600, Hanken Grotesk
-- Card title: 13–15 px / 600, Hanken Grotesk
-- Body: 13 px / 400, Mulish
-- Caption / meta: 12 px / 400, Mulish, `ink-muted`
-- Micro tag: 10 px / 700 uppercase, 0.5px tracking
+- Page title: 44 px / 700, tight tracking · tagline 18 px `ink-muted`
+- Tile number: 96 px / 700 · tile heading 18 px / 600
+- Section headings (Deliverables, column labels): 22 px / 600
+- Card title: 22 px / 600 · description 16 px `ink-muted`, 2 lines max
+- Driver pills: 18 px · legend 15 px
+- Type tag / badges: 13–14 px / 600
 
 ### Radius
 
-`tailwind.config.js` → `borderRadius`: `sm` 4px (tags, checkboxes) · `DEFAULT` 8px (cards, inputs, inner boxes) · `md` 12px (columns, anchor cards, modal) · `full` 9999px (pills, primary buttons, avatars).
+`tailwind.config.js` → `borderRadius`: `tile` 24px (summary tiles, deliverables, columns, modal) · `card` 20px (task cards, menus) · `field` 12px (all inputs, selects, textareas) · `input` 12px (menu items) · `full` (pills, avatars, badges). `sm` / `DEFAULT` / `md` stay for small details.
 
 ## 4. Component principles
 
-- **Columns:** `column`-colored tracks with 12px radius (`rounded-md`), 12–16px gap between columns.
-- **Cards:** White (`card`) with a 1px hairline and 8px radius, no shadows. When action is needed the whole card takes a very soft due tint with a matching border (`due-warning-*` / `due-alarm-*`). Done cards sit back on `due-neutral` with muted text.
-- **Tags & status:** Type and status are shown with small uppercase tags (4px radius) and dots that always carry a text label — never with colored side stripes. Type tags are colorless (gray vs. inverted ink); color on the board is reserved for due-date states.
-- **Buttons:** Primary actions are black (`brand`) pill buttons (`rounded-full`) with white text; secondary actions are white with a `line` border.
-- **Modal:** Centered white card, 12px radius, hairline border, enters over 200ms with `cubic-bezier(0.2, 0, 0, 1)`.
-- **Motion:** Hover states transition in 120ms ease-out; modals enter in 200ms. Nothing loops or bounces. `prefers-reduced-motion` is respected (use `motion-safe:` / `motion-reduce:` variants).
-- **Empty states:** Muted `ink-muted` text inside the column track — "No tasks in this stage".
-- **Drag affordance:** None for now — tasks move via a status dropdown in the modal.
+- **Canvas:** `surface`, 64px horizontal / 56px top padding on desktop.
+- **Header:** "Vibe Tracker" 44px bold + tagline; "Add task" is a large black pill (px-7 py-4, 18px).
+- **Top row:** grid `1fr 1fr 2fr`, 24px gap, white tiles, p-8, ~220px tall: Needs attention · On track · Deliverables.
+- **Deliverables tile:** heading + "{n} / 4 linked", four progress segments top-right (`ink` when linked, `line` when empty), 2×2 grid of label + borderless `surface` input (h-14, "Paste link…"). The link status stays available to screen readers; "Open ↗" appears when linked.
+- **Driver strip + legend:** one row, space-between. White pills with 40px avatar, name and open count.
+- **Columns:** `column` track, 24px radius, p-4, 24px gap, min-height 520px. Header: label + count in a white circle + a "+" button that opens "Add task" with that stage preset.
+- **Cards:** white, 20px radius, no border, no shadow. Due glow + badge per §2. Bottom row: "Hand off…" as plain text (hover underline) and "Copy context" as a black pill (`done-action` on done cards). Hover lifts the card by 2px in 120ms (motion-safe only).
+- **Modal:** centered white sheet, 24px radius, no border, borderless `surface` inputs with a 2px `ink` focus ring, black primary pill, soft `surface` secondary pill. Enters over 200ms.
+- **Toast:** black pill at the bottom center, slides up + fades in (fade only with reduced motion), 2.5s.
+- **No opacity on text.** Black pills darken to `brand-hover` `#3A3C3C` on hover instead of fading; done cards use solid `done-action` `#5F5E5A` with white text and solid `ink-muted` text.
+- **Motion:** 120ms ease-out for hover, 200ms `cubic-bezier(0.2, 0, 0, 1)` for enter. `prefers-reduced-motion` is respected.
+- **Empty states:** muted text inside the column — "No tasks in this stage".
+- **Drag and drop:** cards are draggable (`cursor-grab`, 50% opacity while dragging). A column under the pointer shows a dashed 2px `ink` outline on `column-drop` `#DEDDD7`; dropping moves the task and shows "Moved to {stage}". Keyboard alternative: the status dropdown in the modal.
+- **Equal card height:** title 1 line (ellipsis), description always reserves 3 lines and fades the last line only when it overflows; the action row is pinned to the bottom.
 
 ## 5. Voice / microcopy
 
@@ -130,26 +151,29 @@ Sentence case, direct and calm, no exclamation marks.
 | Where | Text |
 |---|---|
 | "+" button label | Add task |
+| Column "+" button (screen readers) | Add task to {stage} |
 | Empty column placeholder | No tasks in this stage |
-| Copy button | Copy as Prompt Context |
-| Toast after "Copy as Prompt Context" | Copied to clipboard |
+| Copy button | Copy context |
+| Toast after copying | Copied to clipboard |
+| Copy failed | Couldn't copy. Select the text and copy it manually. |
 | Confirm-delete message | Delete this task? Its prompt context is deleted too. |
-| Handoff toast (M7 `task-owner`) | Handed off to {name} |
-| Due labels | Overdue · Due today · ✓ Done |
-| Anchor without URL (M11) | No link yet |
+| Handoff button / toast | Hand off… · Handed off to {name} |
+| Due badges | in {n} days · Due in {h} h · Overdue · {n} days · ✓ Done |
+| Summary tiles | Needs attention · On track |
+| Anchor input | Paste link… (status "No link yet" / "Linked" for screen readers) |
 
 ## 6. Logo / wordmark
 
 - **Product name:** Vibe Tracker (matches PRD §11)
-- **Wordmark style:** Just the name in Hanken Grotesk 700, `ink` color, no icon.
+- **Wordmark style:** Just the name in Hanken Grotesk 700 at 44px, `ink` color, tight tracking, no icon.
 
 ## 7. Out of scope (this hackathon)
 
 - A dark mode toggle. Light mode only.
 - Multiple themes. One brand, applied consistently.
-- Animations beyond 120ms hover and 200ms modal/toast enter.
+- Animations beyond 120ms hover/lift and 200ms modal/toast enter.
 - A custom icon set. Use [Lucide icons](https://lucide.dev) if needed.
 
 ---
 
-*DESIGN.md version: hackathon-starter v1 · filled in for M3*
+*DESIGN.md version: M12 redesign (from hackathon-starter v1)*

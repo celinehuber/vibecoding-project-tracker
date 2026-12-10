@@ -44,7 +44,7 @@ export const STAGES = [
 
 // Replace these placeholders with your name and your AI teammates from PRD §8 before M4.
 // They become the only valid values for `Task.assignee`.
-export const TEAM = ['Cia', 'Claude Code', 'Codex'];
+export const TEAM = ['Cia', 'Claude Code', 'Codex', 'Google Stitch'];
 
 /**
  * A tiny localStorage hook — survives reloads, no library needed.
@@ -351,7 +351,7 @@ function HandOff({ task, onHandOff }) {
                 className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] text-ink transition-colors duration-state ease-out hover:bg-column focus:bg-column focus:outline-none motion-reduce:transition-none"
               >
                 <Avatar name={name} size="sm" />
-                <span className="font-semibold">{name}</span>
+                <span className="whitespace-nowrap font-semibold">{name}</span>
                 {isAI(name) && <AiLabel />}
               </button>
             </li>
@@ -465,6 +465,56 @@ function DueBadge({ task }) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// M9 context
+// ---------------------------------------------------------------------------
+
+const CONTEXT_TEMPLATE = `## Background
+
+## Constraints
+
+## Tried so far
+
+## Pick up
+`;
+
+const CONTEXT_TOOLS = ['Claude', 'ChatGPT', 'Cursor', 'Lovable', 'Replit', 'Other'];
+
+/** '' and the untouched template both count as "no context". */
+function normalizeContext(text) {
+  const t = (text ?? '').trim();
+  return t === CONTEXT_TEMPLATE.trim() ? '' : t;
+}
+
+function hasContext(task) {
+  return normalizeContext(task.context) !== '';
+}
+
+/** ISO timestamp → "just now" / "5 min ago" / "2 h ago" / "3 d ago" / "Never updated". */
+function relativeTime(iso) {
+  if (!iso) return 'Never updated';
+  const diff = Date.now() - new Date(iso).getTime();
+  if (Number.isNaN(diff)) return 'Never updated';
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return 'Last updated just now';
+  if (min < 60) return `Last updated ${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `Last updated ${h} h ago`;
+  return `Last updated ${Math.floor(h / 24)} d ago`;
+}
+
+function ContextIndicator() {
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ink-muted">
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+        <path d="M14 3v6h6M8 13h8M8 17h5" />
+      </svg>
+      Context
+    </span>
+  );
+}
+
 function TaskCard({ task, onOpen, onHandOff }) {
   const isDone = task.status === 'done';
   return (
@@ -480,8 +530,9 @@ function TaskCard({ task, onOpen, onHandOff }) {
         data-task-id={task.id}
         className="block w-full rounded p-3 pb-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
-        <span className="mb-1.5 block">
+        <span className="mb-1.5 flex items-center justify-between gap-2">
           <TypeTag type={task.type} muted={isDone} />
+          {hasContext(task) && <ContextIndicator />}
         </span>
         <span
           className={`block font-heading text-[15px] font-semibold leading-5 tracking-[-0.1px] ${
@@ -564,6 +615,8 @@ function emptyDraft() {
     status: 'todo',
     assignee: TEAM[0],
     dueDate: '',
+    context: CONTEXT_TEMPLATE,
+    contextTool: '',
   };
 }
 
@@ -588,6 +641,9 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
           status: task.status,
           assignee: task.assignee,
           dueDate: task.dueDate ?? '',
+          // Older tasks may not have the M9 fields yet.
+          context: normalizeContext(task.context) === '' ? CONTEXT_TEMPLATE : task.context,
+          contextTool: task.contextTool ?? '',
         }
       : emptyDraft()
   );
@@ -652,6 +708,7 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
       title,
       description: draft.description.trim(),
       dueDate: draft.dueDate || null,
+      contextTool: draft.contextTool || null,
     });
   }
 
@@ -670,7 +727,7 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="task-modal-title"
-        className={`relative w-full max-w-md rounded-md border border-line bg-card p-6 text-ink motion-safe:transition motion-safe:duration-enter motion-safe:ease-enter ${
+        className={`relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-md border border-line bg-card p-6 text-ink motion-safe:transition motion-safe:duration-enter motion-safe:ease-enter ${
           shown ? 'opacity-100 motion-safe:translate-y-0' : 'opacity-0 motion-safe:translate-y-2'
         }`}
       >
@@ -796,6 +853,49 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
               </div>
             </div>
 
+            <section aria-labelledby="context-heading" className="border-t border-line pt-4">
+              <h3 id="context-heading" className="font-heading text-[15px] font-semibold text-ink">
+                Prompt context
+              </h3>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                The briefing the next AI teammate (or future you) needs to continue.
+              </p>
+              <div className="mt-3 flex items-baseline justify-between gap-2">
+                <label htmlFor="task-context" className={labelClass}>
+                  Context
+                </label>
+                <span className="text-xs tabular-nums text-ink-muted">
+                  {relativeTime(task?.contextUpdatedAt ?? null)}
+                </span>
+              </div>
+              <textarea
+                id="task-context"
+                rows={8}
+                value={draft.context}
+                onChange={update('context')}
+                spellCheck={false}
+                className="mt-1 block min-h-[11rem] w-full resize-y rounded border border-line bg-surface px-3 py-2 font-mono text-[13px] leading-5 text-ink transition-colors duration-state ease-out focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand motion-reduce:transition-none"
+              />
+              <div className="mt-3 w-1/2 pr-1.5">
+                <label htmlFor="task-context-tool" className={labelClass}>
+                  AI tool
+                </label>
+                <select
+                  id="task-context-tool"
+                  value={draft.contextTool}
+                  onChange={update('contextTool')}
+                  className={fieldClass}
+                >
+                  <option value="">None</option>
+                  {CONTEXT_TOOLS.map((tool) => (
+                    <option key={tool} value={tool}>
+                      {tool}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </section>
+
             <div className="flex items-center justify-between pt-2">
               {isEdit ? (
                 <button type="button" className={secondaryBtn} onClick={() => setConfirmingDelete(true)}>
@@ -853,9 +953,28 @@ export default function App() {
 
   function saveTask(fields) {
     if (editing?.task) {
-      const id = editing.task.id;
-      // Keep id, createdDate and the M9 context fields unchanged.
-      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...fields } : t)));
+      const original = editing.task;
+      const id = original.id;
+      // Only touch contextUpdatedAt when context or contextTool actually changed.
+      const contextChanged =
+        normalizeContext(fields.context) !== normalizeContext(original.context) ||
+        (fields.contextTool ?? null) !== (original.contextTool ?? null);
+      const context =
+        normalizeContext(fields.context) === '' && !normalizeContext(original.context)
+          ? original.context ?? ''
+          : fields.context;
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                ...fields,
+                context,
+                contextUpdatedAt: contextChanged ? new Date().toISOString() : original.contextUpdatedAt ?? null,
+              }
+            : t
+        )
+      );
     } else {
       setTasks((prev) => [
         ...prev,
@@ -863,9 +982,8 @@ export default function App() {
           id: newId(),
           ...fields,
           createdDate: isoDate(0),
-          context: '',
-          contextTool: null,
-          contextUpdatedAt: null,
+          contextUpdatedAt:
+            normalizeContext(fields.context) !== '' || fields.contextTool ? new Date().toISOString() : null,
         },
       ]);
     }

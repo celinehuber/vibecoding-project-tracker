@@ -98,7 +98,7 @@ You build this tracker on your own, but you don't vibecode alone: the AI tools y
 | You | Cia | GitHub handle: celinehuber |
 | AI teammate 1 | Claude Code | Builder: scaffolding, components, refactors and bug fixes in the repo |
 | AI teammate 2 | Codex | Planner and reviewer: milestone prompts, PRD and design review, debugging analysis |
-| AI teammate 3 (optional) | Google Stich | Design System |
+| AI teammate 3 (optional) | Google Stitch | Design System |
 
 These names become the **only** allowed values for `Task.assignee`. No auth, just a dropdown. Copy the same names into the `TEAM` constant in `src/App.jsx`.
 
